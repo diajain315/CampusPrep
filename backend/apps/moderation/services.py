@@ -1,4 +1,6 @@
+from django.db import transaction
 from django.apps import apps
+from apps.common.targets import PUBLICATION_TARGETS, resolve_target
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied, ObjectDoesNotExist
 from apps.moderation.models import ContentReport, ModerationAction, ContentRevision
@@ -24,10 +26,9 @@ class ModerationService:
         Resolves content_type string (e.g. 'interviewexperience', 'companyreview', 'companyproposal')
         to its Django model class.
         """
-        for model in apps.get_models():
-            if model.__name__.lower() == content_type.lower():
-                return model
-        raise ObjectDoesNotExist(f"No model found matching content_type '{content_type}'")
+        if content_type not in PUBLICATION_TARGETS:
+            raise ValueError("Unsupported publication target.")
+        return apps.get_model(PUBLICATION_TARGETS[content_type])
 
     @classmethod
     def resolve_record_owner_id(cls, instance) -> int | None:
@@ -46,6 +47,7 @@ class ModerationService:
         return None
 
     @classmethod
+    @transaction.atomic
     def review_submission(cls, moderator, instance, new_status: str, feedback: str = "") -> ModerationAction:
         """
         Executes a formal moderator review on a moderatable instance.
@@ -58,7 +60,18 @@ class ModerationService:
         if owner_id is not None and owner_id == moderator.id:
             raise PermissionDenied("A moderator cannot moderate their own submission (Anti-Self-Approval Invariant).")
 
-        prev_status = getattr(instance, 'status', '')
+        transitions = {
+            "PENDING": {"APPROVED", "REJECTED", "CHANGES_REQUESTED"},
+            "UNDER_REVIEW": {"APPROVED", "REMOVED", "REJECTED", "CHANGES_REQUESTED"},
+            "CHANGES_REQUESTED": {"PENDING"},
+            "DRAFT": {"PENDING"},
+            "APPROVED": {"UNDER_REVIEW", "REMOVED"},
+            "REPORTED": {"UNDER_REVIEW", "REMOVED", "APPROVED"},
+        }
+        instance = type(instance).objects.select_for_update().get(pk=instance.pk)
+        prev_status = instance.status
+        if new_status not in transitions.get(prev_status, set()) or new_status not in ModerationActionType.values:
+            raise ValueError("Invalid moderation transition.")
         instance.status = new_status
         instance.save(update_fields=['status', 'updated_at'])
 
@@ -66,7 +79,6 @@ class ModerationService:
             moderator=moderator,
             content_type=instance._meta.model_name,
             object_id=instance.id,
-            action=f"TRANSITION_{new_status}",
             action_taken=new_status if new_status in ModerationActionType.values else ModerationActionType.APPROVED,
             previous_status=prev_status,
             new_status=new_status,
@@ -75,6 +87,7 @@ class ModerationService:
         return action
 
     @classmethod
+    @transaction.atomic
     def review_declaration(cls, moderator, declaration, new_status: str, feedback: str = "") -> ModerationAction:
         """
         Executes formal review on an AlumniQualificationDeclaration.
@@ -87,6 +100,8 @@ class ModerationService:
         if owner_id is not None and owner_id == moderator.id:
             raise PermissionDenied("A moderator cannot moderate their own submission (Anti-Self-Approval Invariant).")
 
+        if declaration.declaration_status != "PENDING" or new_status not in {"APPROVED", "REJECTED", "CHANGES_REQUESTED"}:
+            raise ValueError("Invalid declaration transition.")
         prev_status = declaration.declaration_status
         declaration.declaration_status = new_status
         declaration.reviewed_by = moderator
@@ -101,7 +116,6 @@ class ModerationService:
             moderator=moderator,
             content_type=declaration._meta.model_name,
             object_id=declaration.id,
-            action=f"DECLARATION_{new_status}",
             action_taken=new_status if new_status in ModerationActionType.values else ModerationActionType.APPROVED,
             previous_status=prev_status,
             new_status=new_status,
@@ -110,6 +124,7 @@ class ModerationService:
         return action
 
     @classmethod
+    @transaction.atomic
     def review_proposal(cls, moderator, proposal, new_status: str, feedback: str = "") -> ModerationAction:
         """
         Executes formal review on a CompanyProposal.
@@ -122,16 +137,16 @@ class ModerationService:
         if owner_id is not None and owner_id == moderator.id:
             raise PermissionDenied("A moderator cannot moderate their own submission (Anti-Self-Approval Invariant).")
 
+        if proposal.proposal_status != "PENDING" or new_status not in {"APPROVED", "REJECTED"}:
+            raise ValueError("Invalid proposal transition.")
         prev_status = proposal.proposal_status
         proposal.proposal_status = new_status
-        proposal.status = new_status
-        proposal.save(update_fields=['proposal_status', 'status', 'updated_at'])
+        proposal.save(update_fields=['proposal_status', 'updated_at'])
 
         action = ModerationAction.objects.create(
             moderator=moderator,
             content_type=proposal._meta.model_name,
             object_id=proposal.id,
-            action=f"PROPOSAL_{new_status}",
             action_taken=new_status if new_status in ModerationActionType.values else ModerationActionType.APPROVED,
             previous_status=prev_status,
             new_status=new_status,
@@ -140,6 +155,7 @@ class ModerationService:
         return action
 
     @classmethod
+    @transaction.atomic
     def submit_content_report(
         cls,
         reporter,
@@ -180,6 +196,7 @@ class ModerationService:
         return report
 
     @classmethod
+    @transaction.atomic
     def triage_report(cls, moderator, report_id: int, action: str, resolution_notes: str = "") -> ContentReport:
         """
         Triages an outstanding ContentReport. Resolves the report and optionally
@@ -188,8 +205,13 @@ class ModerationService:
         if not (moderator.is_moderator or moderator.is_staff or moderator.is_superuser):
             raise PermissionDenied("User is not authorized to triage reports.")
 
-        report = ContentReport.objects.get(id=report_id)
-        report.is_resolved = True
+        report = ContentReport.objects.select_for_update().get(id=report_id)
+        target = resolve_target(PUBLICATION_TARGETS, report.content_type, report.object_id)
+        if target.author_id == moderator.pk or report.reporter_id == moderator.pk:
+            raise PermissionDenied("Cannot triage own content or report.")
+        if action not in {"DISMISS", "REMOVE", "QUARANTINE"} or report.report_status != "PENDING":
+            raise ValueError("Invalid report transition.")
+        report.report_status = "REPORT_DISMISSED" if action == "DISMISS" else "ACTION_TAKEN"
         report.resolved_by = moderator
         report.resolved_at = timezone.now()
         report.resolution_notes = resolution_notes
@@ -222,6 +244,9 @@ class ModerationService:
         if instance.status != PublicationStatus.APPROVED:
             raise ValueError("Revisions can only be submitted for already APPROVED live records.")
 
+        if instance.author_id != author.pk:
+            raise PermissionDenied("Only the author can submit a revision.")
+        cls._validate_revision(instance, proposed_payload)
         revision = ContentRevision.objects.create(
             author=author,
             content_type=instance._meta.model_name,
@@ -231,7 +256,19 @@ class ModerationService:
         )
         return revision
 
+    @staticmethod
+    def _validate_revision(instance, payload):
+        allowed = {
+            "campusdrive": {"eligibility_summary"},
+            "interviewexperience": {"overall_feedback", "preparation_advice", "candidate_outcome"},
+            "companyreview": {"pros", "cons", "work_life_rating", "culture_rating", "growth_rating", "compensation_rating"},
+            "preparationresource": {"title", "content", "url", "tags", "resource_type"},
+        }
+        if not payload or not set(payload) <= allowed.get(instance._meta.model_name, set()):
+            raise ValueError("Unsupported revision fields.")
+
     @classmethod
+    @transaction.atomic
     def merge_revision(cls, moderator, revision_id: int) -> bool:
         """
         Applies a pending revision's proposed payload to the live record.
@@ -240,7 +277,7 @@ class ModerationService:
         if not (moderator.is_moderator or moderator.is_staff or moderator.is_superuser):
             raise PermissionDenied("Only moderators can merge content revisions.")
 
-        revision = ContentRevision.objects.get(id=revision_id)
+        revision = ContentRevision.objects.select_for_update().get(id=revision_id)
         if cls.resolve_record_owner_id(revision) == moderator.id:
             raise PermissionDenied("A moderator cannot moderate their own submission (Anti-Self-Approval Invariant).")
 
@@ -249,6 +286,9 @@ class ModerationService:
         if cls.resolve_record_owner_id(target) == moderator.id:
             raise PermissionDenied("A moderator cannot moderate their own submission (Anti-Self-Approval Invariant).")
 
+        if revision.revision_status != "PENDING_REVISION" or target.status != "APPROVED":
+            raise ValueError("Revision cannot be merged.")
+        cls._validate_revision(target, revision.proposed_payload)
         # Apply payload
         update_fields = []
         for key, value in revision.proposed_payload.items():
@@ -257,7 +297,8 @@ class ModerationService:
                 update_fields.append(key)
 
         if update_fields:
-            target.save(update_fields=update_fields)
+            target.full_clean()
+            target.save()
 
         revision.revision_status = RevisionStatus.MERGED
         revision.save(update_fields=['revision_status', 'updated_at'])
@@ -266,7 +307,7 @@ class ModerationService:
             moderator=moderator,
             content_type=revision.content_type,
             object_id=revision.object_id,
-            action="MERGE_REVISION",
+            action_taken=ModerationActionType.MERGE_REVISION,
             previous_status=PublicationStatus.APPROVED,
             new_status=PublicationStatus.APPROVED,
             feedback=f"Merged revision #{revision.id}"
@@ -279,6 +320,6 @@ class ModerationService:
         Retrieves pending submissions, revisions, and reported items.
         """
         return {
-            'pending_reports': ContentReport.objects.filter(is_resolved=False),
+            'pending_reports': ContentReport.objects.filter(report_status="PENDING"),
             'pending_revisions': ContentRevision.objects.filter(revision_status=RevisionStatus.PENDING_REVISION),
         }

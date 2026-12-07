@@ -1,5 +1,5 @@
 from django.db import transaction
-from apps.drives.models import CampusDrive, SelectionRound
+from apps.drives.models import SelectionProcess, SelectionRound
 from apps.common.exceptions import (
     SequenceGapException,
     DuplicateRoundNumberException,
@@ -15,20 +15,22 @@ class DriveService:
     """
 
     @staticmethod
-    def get_selection_process(drive: CampusDrive):
+    def get_selection_process(process: SelectionProcess):
         """
         Retrieves the complete, ordered progression of stages for a Campus Drive.
         """
-        return drive.selection_rounds.order_by('round_number')
+        return process.selection_rounds.order_by('round_number')
 
     @staticmethod
+    @transaction.atomic
     def add_selection_round(
-        drive: CampusDrive,
+        process: SelectionProcess,
         round_number: int,
         name: str,
         round_type: str,
         difficulty: str = "MEDIUM",
-        description: str = ""
+        description: str = "",
+        duration_minutes: int | None = None,
     ) -> SelectionRound:
         """
         Inserts a new Selection Round into the Drive, enforcing strict contiguity:
@@ -36,7 +38,10 @@ class DriveService:
         Gaps (e.g., adding Round 3 when only Round 1 exists) raise SequenceGapException.
         Duplicates raise DuplicateRoundNumberException.
         """
-        existing_rounds = list(drive.selection_rounds.values_list('round_number', flat=True).order_by('round_number'))
+        SelectionProcess.objects.select_for_update().get(pk=process.pk)
+        existing_rounds = list(process.selection_rounds.values_list('round_number', flat=True).order_by('round_number'))
+        if existing_rounds != list(range(1, len(existing_rounds) + 1)):
+            raise SequenceGapException("Existing selection rounds contain a gap.")
         expected_next = len(existing_rounds) + 1
 
         if round_number in existing_rounds:
@@ -50,26 +55,42 @@ class DriveService:
             )
 
         return SelectionRound.objects.create(
-            campus_drive=drive,
+            selection_process=process,
             round_number=round_number,
             name=name,
             round_type=round_type,
             difficulty=difficulty,
-            description=description
+            duration_minutes=duration_minutes,
+            description=description,
         )
 
     @staticmethod
     @transaction.atomic
-    def reorder_selection_rounds(drive: CampusDrive, round_ids: list[int]) -> list[SelectionRound]:
+    def delete_selection_round(rnd: SelectionRound) -> None:
+        """
+        Deletes a SelectionRound under a process-level lock and re-sequences
+        remaining rounds to preserve 1..N contiguity.
+        """
+        sp = SelectionProcess.objects.select_for_update().get(pk=rnd.selection_process_id)
+        rnd.delete()
+        for idx, r in enumerate(sp.selection_rounds.order_by("round_number"), start=1):
+            if r.round_number != idx:
+                r.round_number = idx
+                r.save(update_fields=["round_number"])
+
+    @staticmethod
+    @transaction.atomic
+    def reorder_selection_rounds(process: SelectionProcess, round_ids: list[int]) -> list[SelectionRound]:
         """
         Re-sequences rounds atomically so they remain 1..N contiguous.
         """
-        rounds = {r.id: r for r in drive.selection_rounds.all()}
+        SelectionProcess.objects.select_for_update().get(pk=process.pk)
+        rounds = {r.id: r for r in process.selection_rounds.all()}
         if len(round_ids) != len(rounds) or set(round_ids) != set(rounds.keys()):
             raise SequenceGapException("Reorder list must contain all existing round IDs exactly once.")
 
         # Temporarily use high offsets to avoid unique constraint clash during permutation
-        for idx, r_id in enumerate(round_ids, start=1000):
+        for idx, r_id in enumerate(round_ids, start=len(rounds)+1):
             r = rounds[r_id]
             r.round_number = idx
             r.save(update_fields=['round_number'])
@@ -84,12 +105,12 @@ class DriveService:
         return updated
 
     @staticmethod
-    def validate_selection_process(drive: CampusDrive) -> bool:
+    def validate_selection_process(process: SelectionProcess) -> bool:
         """
         Validates that the selection process contains at least one round
         and that rounds are strictly numbered 1 to N without gaps.
         """
-        round_numbers = list(drive.selection_rounds.values_list('round_number', flat=True).order_by('round_number'))
+        round_numbers = list(process.selection_rounds.values_list('round_number', flat=True).order_by('round_number'))
         if not round_numbers:
             raise ProcessIncompleteException("A campus drive selection process must have at least one round.")
 
