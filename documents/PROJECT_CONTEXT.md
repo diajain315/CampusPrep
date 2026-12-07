@@ -57,7 +57,7 @@ We build a lean, robust, fully functional MVP deployed early to cloud infrastruc
 
 ### 2.2 Alignment with the Four Mandatory Root Deliverables
 1. **`README.md`**: Project overview, live deployment URL, and local setup executable in **≤ 5 commands**.
-2. **`UBIQUITOUS_LANGUAGE.md`**: Strict glossary defining domain terms, aliases to avoid, code mappings, and flagged ambiguity resolutions.
+2. **`UBIQUITOUS_LANGUAGE.md`**: Strict glossary defining domain terms, prohibited synonyms, code mappings, and flagged ambiguity resolutions.
 3. **`DESIGN.md`**:
    * Five plain-English business rules enforced by the system.
    * Three concrete architectural decisions detailing: the software engineering principle applied (SOLID / Component / Boundary), exact file:line references, and before/after diffs explaining why the refactoring occurred.
@@ -233,7 +233,7 @@ The following five rules represent non-negotiable system invariants. These will 
 3. **Rule 3 — Moderation Visibility Guard:**  
    *Only content whose Publication Status is APPROVED or REPORTED is serialized in public query feeds; all other states are strictly excluded.*
 4. **Rule 4 — Identity Whitelist Isolation:**  
-   *Public serializers must never expose private account data (real name, institutional email, student ID, or auth tokens) in any public endpoint response.*
+   *Public serializers must never expose private account data (personal name, institutional email, student ID, or auth tokens) in any public endpoint response.*
 5. **Rule 5 — Personal Workspace User Isolation:**  
    *A user can view, edit, or delete only their own Preparation Tasks and Bookmarks; attempts to query or mutate another user's workspace records must return an HTTP 403 or 404 response.*
 

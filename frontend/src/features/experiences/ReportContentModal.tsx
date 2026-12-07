@@ -119,7 +119,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
               required
             >
               <optgroup label="Urgent / Safety & Legal Flags (Immediate Suppression)">
-                <option value="PRIVACY_VIOLATION">Privacy / PII Violation (Doxxing, real name exposed)</option>
+                <option value="PRIVACY_VIOLATION">Privacy / PII Violation (Doxxing, personal name exposed)</option>
                 <option value="LEGAL_OR_NDA_VIOLATION">Confidentiality / NDA Breach (Proprietary questions)</option>
                 <option value="HARASSMENT">Harassment / Abusive Content</option>
                 <option value="COPYRIGHT_INFRINGEMENT">Copyright / Intellectual Property Infringement</option>

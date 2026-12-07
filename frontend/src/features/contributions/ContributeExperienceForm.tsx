@@ -180,7 +180,7 @@ export const ContributeExperienceForm: React.FC = () => {
         <ShieldCheck className="w-5 h-5 text-brand-600 shrink-0 mt-0.5" />
         <div className="text-xs text-brand-900 leading-relaxed">
           <strong className="font-semibold block">Public Identity Protection:</strong>
-          This log will be signed with your Stable Pseudonym <code className="font-mono font-bold">{currentUser?.stablePseudonym}</code> and badge <span className="bg-white/80 px-1.5 py-0.5 rounded text-emerald-800 font-medium">Institution-verified email</span>. Your real name, student ID, and specific submission timestamp are completely excluded.
+          This log will be signed with your Stable Pseudonym <code className="font-mono font-bold">{currentUser?.stablePseudonym}</code> and badge <span className="bg-white/80 px-1.5 py-0.5 rounded text-emerald-800 font-medium">Institution-verified email</span>. Your personal name, student ID, and specific submission timestamp are completely excluded.
         </div>
       </div>
 

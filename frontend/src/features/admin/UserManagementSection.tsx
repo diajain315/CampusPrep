@@ -137,7 +137,7 @@ export const UserManagementSection: React.FC<Props> = ({
           <option value="BANNED">Banned</option>
         </select>
         <input className="cp-input text-xs" placeholder="Joining Batch (e.g. 2023)" value={joiningBatch} onChange={(e) => { setPage(1); setJoiningBatch(e.target.value); }} />
-        <input className="cp-input text-xs" placeholder="Grad Year (e.g. 2027)" value={graduationYear} onChange={(e) => { setPage(1); setGraduationYear(e.target.value); }} />
+        <input className="cp-input text-xs" placeholder="Expected Graduation Year (e.g. 2027)" value={graduationYear} onChange={(e) => { setPage(1); setGraduationYear(e.target.value); }} />
       </div>
 
       {/* Table */}
@@ -259,7 +259,7 @@ export const UserManagementSection: React.FC<Props> = ({
                       <option value="">No Programme</option>
                       {programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
-                    <input className="cp-input text-xs" type="number" placeholder="Grad Year Override" value={editGradOverride} onChange={(e) => setEditGradOverride(e.target.value)} />
+                    <input className="cp-input text-xs" type="number" placeholder="Expected Graduation Year Override" value={editGradOverride} onChange={(e) => setEditGradOverride(e.target.value)} />
                   </div>
                   <Button size="sm" variant="secondary" onClick={() => runAction(`/api/v1/admin/users/${selectedUser.id}/academic/`, 'PATCH', { programmeId: editProgId || null, graduationYearOverride: editGradOverride || null, reason: actionReason })}>
                     Save Academic Correction
