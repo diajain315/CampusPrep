@@ -1,3 +1,4 @@
+from apps.common.enums import PublicationStatus
 from django.db import models
 from apps.common.mixins import ContributedContentMixin
 
@@ -33,6 +34,9 @@ class PreparationResource(ContributedContentMixin):
     )
 
     class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(status__in=PublicationStatus.values), name="preparationresource_valid_status"),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):

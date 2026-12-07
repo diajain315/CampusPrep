@@ -1,7 +1,8 @@
+from apps.common.enums import PublicationStatus
 from django.db import models
 from apps.common.mixins import ContributedContentMixin
 from apps.common.enums import CandidateOutcome
-from apps.drives.models import CampusDrive, SelectionRound
+from apps.drives.models import JobRole, SelectionRound
 
 
 class InterviewExperience(ContributedContentMixin):
@@ -10,8 +11,8 @@ class InterviewExperience(ContributedContentMixin):
     participation in a specific Campus Drive.
     Subject to Pre-publication Moderation.
     """
-    campus_drive = models.ForeignKey(
-        CampusDrive,
+    job_role = models.ForeignKey(
+        JobRole,
         on_delete=models.CASCADE,
         related_name='interview_experiences'
     )
@@ -27,12 +28,19 @@ class InterviewExperience(ContributedContentMixin):
         blank=True,
         help_text="Recommended preparation strategies and resources."
     )
+    participation_confirmed = models.BooleanField(
+        default=False,
+        help_text="Contributor confirmed actual participation in this recruitment process.",
+    )
 
     class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(status__in=PublicationStatus.values), name="interviewexperience_valid_status"),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Experience: {self.campus_drive} ({self.candidate_outcome}) by {self.author.stable_pseudonym}"
+        return f"Experience: {self.job_role.campus_drive} ({self.candidate_outcome}) by {self.author.username}"
 
 
 class RoundInterviewDetail(models.Model):
@@ -64,15 +72,16 @@ class RoundInterviewDetail(models.Model):
     tips = models.TextField(blank=True)
 
     class Meta:
+        unique_together = ('interview_experience', 'selection_round')
         ordering = ['selection_round__round_number']
 
     def clean(self):
         super().clean()
         if hasattr(self, 'selection_round') and hasattr(self, 'interview_experience'):
-            if self.selection_round.campus_drive_id != self.interview_experience.campus_drive_id:
+            if self.selection_round.selection_process.job_role_id != self.interview_experience.job_role_id:
                 from django.core.exceptions import ValidationError
                 raise ValidationError(
-                    "Cross-Drive Invariant Violation: SelectionRound must belong to the exact same CampusDrive as the InterviewExperience."
+                    "SelectionRound must belong to the same JobRole as the InterviewExperience."
                 )
 
     def save(self, *args, **kwargs):
@@ -81,4 +90,5 @@ class RoundInterviewDetail(models.Model):
 
     def __str__(self):
         return f"Detail for Round {self.selection_round.round_number} ({self.interview_experience_id})"
+
 

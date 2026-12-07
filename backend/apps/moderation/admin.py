@@ -4,15 +4,15 @@ from apps.moderation.models import ContentReport, ModerationAction, ContentRevis
 
 @admin.register(ContentReport)
 class ContentReportAdmin(admin.ModelAdmin):
-    list_display = ['id', 'content_type', 'object_id', 'reporter', 'severity', 'reason', 'is_resolved', 'created_at']
-    list_filter = ['severity', 'reason', 'is_resolved']
+    list_display = ['id', 'content_type', 'object_id', 'reporter', 'severity', 'reason', 'report_status', 'created_at']
+    list_filter = ['severity', 'reason', 'report_status']
     search_fields = ['content_type', 'details']
 
 
 @admin.register(ModerationAction)
 class ModerationActionAdmin(admin.ModelAdmin):
-    list_display = ['id', 'action', 'content_type', 'object_id', 'moderator', 'previous_status', 'new_status', 'created_at']
-    list_filter = ['action']
+    list_display = ['id', 'action_taken', 'content_type', 'object_id', 'moderator', 'previous_status', 'new_status', 'created_at']
+    list_filter = ['action_taken']
 
 
 @admin.register(ContentRevision)

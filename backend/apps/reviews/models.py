@@ -1,3 +1,4 @@
+from apps.common.enums import PublicationStatus
 from django.db import models
 from apps.common.mixins import ContributedContentMixin
 from apps.companies.models import Company
@@ -58,10 +59,15 @@ class CompanyReview(ContributedContentMixin):
     )
     pros = models.TextField(help_text="Positive aspects of workplace culture and compensation.")
     cons = models.TextField(help_text="Drawbacks, blockers, and areas for improvement.")
-    advice_to_management = models.TextField(blank=True)
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(**{field + "__range": (1, 5)}), name="review_range_" + field)
+            for field in ("work_life_rating", "culture_rating", "growth_rating", "compensation_rating", "overall_rating")
+        ] + [
+            models.CheckConstraint(condition=models.Q(status__in=PublicationStatus.values), name="companyreview_valid_status"),
+        ]
 
     def save(self, *args, **kwargs):
         ratings = [self.work_life_rating, self.culture_rating, self.growth_rating, self.compensation_rating]
@@ -69,4 +75,4 @@ class CompanyReview(ContributedContentMixin):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"Review: {self.company.name} ({self.overall_rating}★) by {self.author.stable_pseudonym}"
+        return f"Review: {self.company.name} ({self.overall_rating}★) by {self.author.username}"

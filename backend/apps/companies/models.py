@@ -11,6 +11,7 @@ class Company(models.Model):
     slug = models.SlugField(max_length=255, unique=True, blank=True)
     industry = models.CharField(max_length=150)
     website = models.URLField(max_length=300, blank=True)
+    logo_url = models.URLField(max_length=500, blank=True)
     overview = models.TextField(blank=True)
     headquarters = models.CharField(max_length=150, blank=True)
     is_verified = models.BooleanField(default=True)
@@ -44,6 +45,7 @@ class CompanyProposal(ContributedContentMixin):
     justification = models.TextField(
         help_text="Reason for adding this company (e.g. upcoming recruitment event)"
     )
+    status = None  # Override the abstract publication field for this workflow.
     proposal_status = models.CharField(
         max_length=32,
         choices=ProposalStatus.choices,
@@ -52,14 +54,10 @@ class CompanyProposal(ContributedContentMixin):
     )
 
     class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(proposal_status__in=ProposalStatus.values), name="companyproposal_valid_status"),
+        ]
         ordering = ['-created_at']
-
-    def save(self, *args, **kwargs):
-        if hasattr(self, 'status') and self.status:
-            if self.status in ProposalStatus.values:
-                self.proposal_status = self.status
-        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Proposal: {self.name} (Status: {self.proposal_status})"
-
