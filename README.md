@@ -53,7 +53,7 @@ CampusPrep/
 │   │   ├── resources/              # Preparation resources (coding sheets, roadmaps)
 │   │   ├── workspace/              # Personal workspace tasks & bookmarks
 │   │   ├── moderation/             # Moderation queue, reports, and content revisions
-│   │   └── users/                  # Custom User, OTP verification, stable pseudonyms
+│   │   └── users/                  # Custom User, Google Workspace sign-in, stable pseudonyms
 │   ├── config/                     # Django settings, WSGI/ASGI, root URL routing
 │   ├── tests/                      # Automated test suites for business rules & invariants
 │   ├── manage.py
@@ -61,7 +61,7 @@ CampusPrep/
 ├── frontend/                       # React 18 + Vite + TypeScript Application
 │   ├── src/
 │   │   ├── components/             # Reusable design system (Button, Card, Badge, Modal, etc.)
-│   │   ├── context/                # AuthContext (6-role RBAC persona switcher)
+│   │   ├── context/                # AuthContext (Django session restoration)
 │   │   ├── features/               # Domain feature modules:
 │   │   │   ├── authentication/     # Institutional email verification modal
 │   │   │   ├── contributions/      # Experience, review, resource submission forms
@@ -91,7 +91,7 @@ The platform enforces five canonical business rules and key architectural invari
 
 | Rule # | Canonical Business Rule / Invariant | Implementation Mechanism | Automated Test Suite |
 | :--- | :--- | :--- | :--- |
-| **Rule 1** | **Institutional Verification Barrier** | Unverified accounts are strictly blocked from authoring campus intelligence. Access requires cryptographic 6-digit OTP email challenge (`@dau.ac.in`). | `backend/tests/test_business_rule_1_verification_barrier.py` |
+| **Rule 1** | **Institutional Verification Barrier** | Unverified accounts are strictly blocked from authoring campus intelligence. Access requires server-verified Google Workspace identity (`@dau.ac.in`). | `backend/tests/test_business_rule_1_verification_barrier.py` |
 | **Rule 2** | **Selection Round Sequence Continuity** | Selection rounds within a campus drive must form a strictly contiguous $1 \dots N$ sequence without numbering gaps or duplicates. | `backend/tests/test_business_rule_2_selection_rounds.py` |
 | **Rule 3** | **Moderation Visibility Guard** | Public query feeds serialize content whose Publication Status is in `PUBLIC_VISIBLE_STATUSES` (`APPROVED` or `REPORTED`). `DRAFT`, `PENDING`, `UNDER_REVIEW`, `REJECTED`, or `REMOVED` are excluded. | `backend/tests/test_business_rule_3_moderation_visibility.py` |
 | **Rule 4** | **Identity Whitelist Isolation** | Absolute zero public serialization of real names, institutional emails, or roll numbers. Public author signatures expose strictly `Stable Pseudonym` + `Affiliation Label` + `Recruitment Cycle`. | `backend/tests/test_business_rule_4_identity_whitelist.py` |
@@ -176,9 +176,9 @@ The application uses **Neon Serverless PostgreSQL 18.6** with SSL encryption (`s
 
 ---
 
-## 7. Interactive RBAC Persona Switcher
+## 7. Authentication and roles
 
-To allow testing and demonstration of all platform permissions without requiring live directory seeding, the frontend includes an **Interactive Persona Switcher** in the top navigation bar:
+Public browsing is available without signing in. Google Sign-In creates a Django session for verified DAU Workspace accounts. Serve /api from the frontend origin (Vite proxies it during development). Cross-origin API access is disabled. Production requires HTTPS, SECRET_KEY and DJANGO_ALLOWED_HOSTS. Set DJANGO_DEBUG=1 only for local HTTP development. Placement and workspace features still use local fixtures.
 
 1. **Public Visitor:** Unauthenticated guest; can browse published company profiles, campus drive timelines, interview experiences, and curated preparation resources.
 2. **Registered User:** Authenticated user; can access their private Personal Workspace to manage preparation tasks and toggle bookmarks.

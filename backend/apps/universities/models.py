@@ -1,28 +1,38 @@
 from django.db import models
 
 
-class University(models.Model):
+class AcademicProgramme(models.Model):
     """
-    An educational institution whose students, alumni, and recruitment events
-    are represented on the platform.
+    Administrator-managed academic programme (e.g., B.Tech ICT, M.Sc. Data Science)
+    with configurable duration used to derive expected graduation year.
     """
-    name = models.CharField(max_length=255)
-    short_name = models.CharField(max_length=50, unique=True, help_text="e.g., DAU")
-    domain = models.CharField(
-        max_length=100,
-        unique=True,
-        help_text="Institutional domain used for verification (e.g., dau.ac.in)"
+    DEGREE_LEVEL_CHOICES = [
+        ("UNDERGRADUATE", "Undergraduate"),
+        ("POSTGRADUATE", "Postgraduate"),
+        ("DOCTORAL", "Doctoral"),
+        ("OTHER", "Other"),
+    ]
+
+    name = models.CharField(max_length=120)
+    code = models.CharField(max_length=32, unique=True)
+    duration_years = models.PositiveSmallIntegerField()
+    degree_level = models.CharField(
+        max_length=20,
+        choices=DEGREE_LEVEL_CHOICES,
+        default="UNDERGRADUATE",
     )
-    city = models.CharField(max_length=100)
-    state = models.CharField(max_length=100)
-    country = models.CharField(max_length=100, default="India")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        verbose_name_plural = "Universities"
-        ordering = ['name']
+        ordering = ["name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(duration_years__gte=1) & models.Q(duration_years__lte=10),
+                name="academicprogramme_valid_duration",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.name} ({self.short_name})"
+        return f"{self.name} ({self.code})"

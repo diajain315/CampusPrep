@@ -9,6 +9,6 @@ class RoundInterviewDetailInline(admin.StackedInline):
 
 @admin.register(InterviewExperience)
 class InterviewExperienceAdmin(admin.ModelAdmin):
-    list_display = ['campus_drive', 'author', 'candidate_outcome', 'status', 'created_at']
+    list_display = ['job_role', 'author', 'candidate_outcome', 'status', 'created_at']
     list_filter = ['candidate_outcome', 'status']
     inlines = [RoundInterviewDetailInline]

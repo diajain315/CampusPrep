@@ -6,7 +6,7 @@ import { SelectionRound } from '@/types';
 const mockRounds: SelectionRound[] = [
   {
     id: 'r-2',
-    campusDriveId: 'd-1',
+    selectionProcessId: 'd-1',
     roundNumber: 2,
     roundName: 'Technical Interview 1',
     roundType: 'TECHNICAL_INTERVIEW',
@@ -17,7 +17,7 @@ const mockRounds: SelectionRound[] = [
   },
   {
     id: 'r-1',
-    campusDriveId: 'd-1',
+    selectionProcessId: 'd-1',
     roundNumber: 1,
     roundName: 'Online Assessment',
     roundType: 'ONLINE_ASSESSMENT',

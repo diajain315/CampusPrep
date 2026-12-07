@@ -1,20 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, PlusCircle } from 'lucide-react';
 import { PreparationResource } from '@/types';
 import { apiClient } from '@/lib/api/client';
 import { ResourceCard } from '@/features/resources/ResourceCard';
 import { ResourceFilters } from '@/features/resources/ResourceFilters';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/ui/PageHero';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 
 export const ResourcesPage: React.FC = () => {
   const [resources, setResources] = useState<PreparationResource[]>([]);
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopic, setSelectedTopic] = useState('ALL');
+
+  useEffect(() => {
+    apiClient
+      .getBookmarks()
+      .then((bookmarks) => {
+        setBookmarkedIds(
+          new Set(bookmarks.filter((b) => b.contentType === 'RESOURCE').map((b) => b.objectId))
+        );
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const fetchResources = async () => {
@@ -34,35 +45,31 @@ export const ResourcesPage: React.FC = () => {
   }, [searchQuery, selectedTopic]);
 
   const topics = [
-    'Data Structures & Algorithms',
-    'Operating Systems',
-    'DBMS',
-    'System Design',
-    'Computer Networks',
-    'Aptitude & Quant',
+    'CODING_SHEET',
+    'ROADMAP',
+    'CHEATSHEET',
+    'INTERVIEW_QUESTIONS',
+    'EXTERNAL_COURSE',
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <Breadcrumbs items={[{ label: 'Preparation Resources' }]} />
+    <div className="pb-12">
+      <PageHero
+        title="Curated Preparation Resources"
+        subtitle="Community-validated DSA practice sheets, core subject cheat sheets, and system design notes."
+        imageSrc="/images/resources-library.jpg"
+        imageAlt="University reading room with study tables and reference books"
+        breadcrumbs={[{ label: 'Preparation Resources' }]}
+        action={
+          <Link to="/contribute" className="block w-full sm:w-auto">
+            <Button variant="primary" size="sm" className="w-full sm:w-auto">
+              Share a Resource
+            </Button>
+          </Link>
+        }
+      />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <BookOpen className="w-7 h-7 text-purple-600" />
-            Curated Preparation Resources
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Community-validated DSA practice sheets, core subject cheat sheets, and system design notes.
-          </p>
-        </div>
-
-        <Link to="/contribute">
-          <Button variant="primary" size="sm" leftIcon={<PlusCircle className="w-4 h-4" />}>
-            Share a Resource
-          </Button>
-        </Link>
-      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
 
       {/* Filter and Search */}
       <ResourceFilters
@@ -74,19 +81,20 @@ export const ResourcesPage: React.FC = () => {
       />
 
       {/* Results Header */}
-      <div className="flex items-center justify-between text-xs text-slate-500 font-medium px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium px-1">
         <span>
-          Showing <strong>{resources.length}</strong> resources
+          Showing <strong className="text-slate-800">{resources.length}</strong> curated resources
         </span>
         {(searchQuery || selectedTopic !== 'ALL') && (
           <button
+            type="button"
             onClick={() => {
               setSearchQuery('');
               setSelectedTopic('ALL');
             }}
-            className="text-brand-600 hover:text-brand-800 underline"
+            className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors font-semibold"
           >
-            Reset Filters
+            Clear filters
           </button>
         )}
       </div>
@@ -109,10 +117,15 @@ export const ResourcesPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {resources.map((res) => (
-            <ResourceCard key={res.id} resource={res} />
+            <ResourceCard
+              key={res.id}
+              resource={res}
+              initialBookmarked={bookmarkedIds.has(res.id)}
+            />
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };

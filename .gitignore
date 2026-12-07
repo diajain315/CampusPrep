@@ -25,7 +25,8 @@ dist-ssr
 
 # Environment & Credentials
 .env
-.env.local
+.env.*
+!.env.example
 *.sqlite3
 
 # Python & Django
@@ -38,3 +39,15 @@ venv/
 env/
 ENV/
 .neon
+.venv/
+/.local-backups/
+
+# Academic / internal docs
+DATABASE_SCHEMA*
+IMPLEMENTATION_PLAN*
+IMPLEMENTATION_PROGRESS.md
+VIVA_GUIDE.md
+documents/DATABASE_SCHEMA*
+documents/IMPLEMENTATION_PLAN*
+documents/IMPLEMENTATION_PROGRESS.md
+documents/VIVA_GUIDE.md

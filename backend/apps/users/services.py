@@ -1,67 +1,78 @@
-import random
-import string
-import hashlib
-from datetime import timedelta
+import logging
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.utils import timezone
-from apps.users.models import VerificationChallenge
+
+from .models import User
+
+IDENTITY_CONSENT = "Show my name and student ID, when available, publicly on this contribution."
+audit_logger = logging.getLogger("apps.users.audit")
 
 
-class VerificationService:
-    """
-    Domain service managing institutional email challenges and deterministic stable pseudonym assignment.
-    """
+def set_identity_visibility(content, actor, *, reveal, consent=False):
+    if not actor.is_authenticated or actor.pk != content.author_id:
+        raise PermissionDenied("Only the owner can change identity visibility.")
+    if type(reveal) is not bool or (reveal and consent is not True):
+        raise ValidationError(IDENTITY_CONSENT)
+    if reveal and (not (actor.first_name or "").strip() or not (actor.last_name or "").strip()):
+        raise ValidationError("Confirm your first and last name in your profile before revealing your identity.")
+    content.reveal_identity = reveal
+    content.save(update_fields=["reveal_identity"])
 
-    @staticmethod
-    def generate_stable_pseudonym(user_id: int) -> str:
-        """
-        Generates a non-identifying persistent handle (e.g., CampusExplorer_a1b2 or CampusExplorer_42).
-        Uses a deterministic salt + user_id to prevent enumeration if desired, or index format.
-        """
-        if not user_id:
-            # Fallback for unsaved instance: generate random token
-            suffix = ''.join(random.choices(string.ascii_lowercase + string.digits, k=4))
-            return f"CampusExplorer_{suffix}"
-        
-        # Deterministic 4-character hex hash based on ID
-        digest = hashlib.sha256(f"campus-prep-pseudonym-salt-{user_id}".encode()).hexdigest()[:4]
-        return f"CampusExplorer_{digest}_{user_id}"
 
-    @staticmethod
-    def generate_otp(user, institutional_email: str) -> VerificationChallenge:
-        """
-        Creates a 6-digit numeric OTP challenge valid for 15 minutes.
-        """
-        otp_code = f"{random.randint(100000, 999999)}"
-        expires_at = timezone.now() + timedelta(minutes=15)
-        
-        challenge = VerificationChallenge.objects.create(
-            user=user,
-            email=institutional_email,
-            otp_code=otp_code,
-            expires_at=expires_at,
-            is_used=False
+def _clean_name_parts(first_name, last_name):
+    first = (first_name or "").strip() if isinstance(first_name, str) else ""
+    last = (last_name or "").strip() if isinstance(last_name, str) else ""
+    if not first or not last:
+        raise ValidationError("Both first name and last name are required.")
+    if len(first) > 150 or len(last) > 150:
+        raise ValidationError("First and last name must be 150 characters or fewer.")
+    return first, last
+
+
+def update_user_name_once(user, first_name, last_name):
+    if not user or not user.is_authenticated:
+        raise PermissionDenied("Authentication required.")
+    first, last = _clean_name_parts(first_name, last_name)
+    now = timezone.now()
+    with transaction.atomic():
+        updated = User.objects.filter(
+            pk=user.pk,
+            name_updated_at__isnull=True,
+        ).update(
+            first_name=first,
+            last_name=last,
+            name_updated_at=now,
         )
-        return challenge
+        if updated == 0:
+            raise PermissionDenied(
+                "Your name has already been updated once. Contact an administrator for further corrections."
+            )
+    user.refresh_from_db(fields=["first_name", "last_name", "name_updated_at"])
+    return user
 
-    @staticmethod
-    def validate_otp(user, otp_code: str) -> bool:
-        """
-        Validates OTP challenge for the given user, marking user as a Verified Contributor upon success.
-        """
-        challenge = VerificationChallenge.objects.filter(
-            user=user,
-            otp_code=otp_code,
-            is_used=False,
-            expires_at__gte=timezone.now()
-        ).order_by('-created_at').first()
 
-        if not challenge:
-            return False
-
-        challenge.is_used = True
-        challenge.save(update_fields=['is_used'])
-
-        user.institutional_email = challenge.email
-        user.is_verified_contributor = True
-        user.save(update_fields=['institutional_email', 'is_verified_contributor'])
-        return True
+def admin_correct_user_name(admin_user, target_user, first_name, last_name, reason=""):
+    if not admin_user or not admin_user.is_authenticated or not (
+        admin_user.is_administrator or admin_user.is_superuser
+    ):
+        raise PermissionDenied("Administrator privileges required.")
+    first, last = _clean_name_parts(first_name, last_name)
+    old_name = f"{target_user.first_name} {target_user.last_name}".strip()
+    now = timezone.now()
+    with transaction.atomic():
+        target_user.first_name = first
+        target_user.last_name = last
+        if target_user.name_updated_at is None:
+            target_user.name_updated_at = now
+        target_user.save(update_fields=["first_name", "last_name", "name_updated_at"])
+        audit_logger.info(
+            "admin_name_correction admin_id=%s target_user_id=%s old_name=%r new_name=%r reason=%r",
+            admin_user.pk,
+            target_user.pk,
+            old_name,
+            f"{first} {last}",
+            (reason or "").strip(),
+        )
+    return target_user

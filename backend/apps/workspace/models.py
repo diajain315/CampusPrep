@@ -1,3 +1,4 @@
+from apps.common.targets import BOOKMARK_TARGETS, resolve_target
 from django.db import models
 from django.conf import settings
 
@@ -22,8 +23,12 @@ class PreparationTask(models.Model):
     )
     title = models.CharField(max_length=255)
     category = models.CharField(max_length=50, choices=CATEGORY_CHOICES, default='DSA')
+    company_name = models.CharField(max_length=150, blank=True, default='')
     due_date = models.DateField(null=True, blank=True)
     is_completed = models.BooleanField(default=False)
+    is_important = models.BooleanField(default=False)
+    reminder_enabled = models.BooleanField(default=False)
+    last_reminded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -32,7 +37,7 @@ class PreparationTask(models.Model):
 
     def __str__(self):
         status = "Done" if self.is_completed else "Pending"
-        return f"[{status}] {self.title} ({self.user.stable_pseudonym})"
+        return f"[{status}] {self.title} ({self.user.username})"
 
 
 class Bookmark(models.Model):
@@ -52,13 +57,24 @@ class Bookmark(models.Model):
         related_name='bookmarks'
     )
     content_type = models.CharField(max_length=50, choices=CONTENT_TYPE_CHOICES)
-    object_id = models.PositiveIntegerField()
+    object_id = models.PositiveBigIntegerField()
+    title = models.CharField(max_length=255, blank=True, default='')
+    subtitle = models.CharField(max_length=255, blank=True, default='')
+    link = models.CharField(max_length=300, blank=True, default='')
     note = models.CharField(max_length=255, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def save(self, *args, **kwargs):
+        resolve_target(BOOKMARK_TARGETS, self.content_type, self.object_id)
+        super().save(*args, **kwargs)
+
     class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(object_id__gt=0), name="bookmark_positive_target"),
+            models.CheckConstraint(condition=models.Q(content_type__in=list(BOOKMARK_TARGETS)), name="bookmark_valid_target"),
+        ]
         unique_together = ('user', 'content_type', 'object_id')
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Bookmark: {self.content_type} #{self.object_id} for {self.user.stable_pseudonym}"
+        return f"Bookmark: {self.content_type} #{self.object_id} for {self.user.username}"

@@ -1,6 +1,6 @@
 import pytest
 from apps.users.models import User
-from apps.universities.models import University
+from apps.drives.models import JobRole, SelectionProcess
 from apps.companies.models import Company
 from apps.drives.models import CampusDrive
 from apps.experiences.models import InterviewExperience
@@ -27,24 +27,21 @@ class TestBusinessRule3ModerationVisibilityGuard:
     @pytest.fixture
     def setup_data(self):
         author = User.objects.create_user(
-            username="student_user",
             password="testpassword123",
-            stable_pseudonym="CampusExplorer_101",
+            username="CampusExplorer_101",
             is_verified_contributor=True
         )
         moderator = User.objects.create_user(
-            username="mod_user",
             password="testpassword123",
-            stable_pseudonym="CampusModerator_01",
+            username="CampusModerator_01",
             is_moderator=True
         )
-        uni = University.objects.create(name="DAU", short_name="DAU", domain="dau.ac.in", city="Gandhinagar", state="Gujarat")
         comp = Company.objects.create(name="Amazon", industry="Cloud/Retail")
-        drive = CampusDrive.objects.create(university=uni, company=comp, recruitment_year=2026)
+        drive = CampusDrive.objects.create(company=comp, recruitment_year=2026)
 
         experience = InterviewExperience.objects.create(
             author=author,
-            campus_drive=drive,
+            job_role=JobRole.objects.create(campus_drive=drive,title="Engineer"),
             candidate_outcome=CandidateOutcome.OFFERED,
             overall_feedback="Comprehensive 3-round interview experience."
         )
@@ -79,7 +76,7 @@ class TestBusinessRule3ModerationVisibilityGuard:
         exp.refresh_from_db()
         assert exp.status == PublicationStatus.APPROVED
         assert exp.status in PUBLIC_VISIBLE_STATUSES
-        assert action.action == "TRANSITION_APPROVED"
+        assert action.action_taken == "APPROVED"
 
     def test_urgent_report_quarantines_content_to_under_review(self, setup_data):
         # Arrange: Approved live experience

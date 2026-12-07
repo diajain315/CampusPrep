@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, PlusCircle } from 'lucide-react';
-import { InterviewExperience } from '@/types';
+import { Company, InterviewExperience } from '@/types';
 import { apiClient } from '@/lib/api/client';
-import { DEMO_COMPANIES } from '@/fixtures';
 import { ExperienceCard } from '@/features/experiences/ExperienceCard';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/ui/PageHero';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -13,12 +11,17 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 
 export const ExperiencesPage: React.FC = () => {
   const [experiences, setExperiences] = useState<InterviewExperience[]>([]);
+  const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCompanySlug, setSelectedCompanySlug] = useState('ALL');
   const [selectedOutcome, setSelectedOutcome] = useState('ALL');
   const [selectedYear, setSelectedYear] = useState('ALL');
+
+  useEffect(() => {
+    apiClient.getCompanies().then(setCompanies);
+  }, []);
 
   useEffect(() => {
     const fetchExperiences = async () => {
@@ -39,30 +42,32 @@ export const ExperiencesPage: React.FC = () => {
     fetchExperiences();
   }, [searchQuery, selectedCompanySlug, selectedOutcome, selectedYear]);
 
+  const companiesBySlug = React.useMemo(
+    () => new Map(companies.map((c) => [c.slug, c])),
+    [companies]
+  );
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <Breadcrumbs items={[{ label: 'Interview Experiences' }]} />
+    <div className="pb-12">
+      <PageHero
+        title="Interview Experiences Directory"
+        subtitle="First-hand candidate accounts from DAU Campus Drives across Selection Rounds."
+        imageSrc="/images/campus-community.jpg"
+        imageAlt="DAU seniors sharing interview experiences"
+        breadcrumbs={[{ label: 'Interview Experiences' }]}
+        action={
+          <Link to="/contribute" className="block w-full sm:w-auto">
+            <Button variant="primary" size="sm" className="w-full sm:w-auto">
+              Share Your Experience
+            </Button>
+          </Link>
+        }
+      />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <FileText className="w-7 h-7 text-emerald-600" />
-            Interview Experiences Directory
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            First-hand accounts from DAU students and alumni across Online Assessments and Technical Rounds.
-          </p>
-        </div>
-
-        <Link to="/contribute">
-          <Button variant="primary" size="sm" leftIcon={<PlusCircle className="w-4 h-4" />}>
-            Share Your Experience
-          </Button>
-        </Link>
-      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-5">
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex flex-col md:flex-row gap-3">
           <div className="flex-1">
             <SearchInput
@@ -81,7 +86,7 @@ export const ExperiencesPage: React.FC = () => {
                 className="cp-select text-xs font-medium"
               >
                 <option value="ALL">All Companies</option>
-                {DEMO_COMPANIES.map((c) => (
+                {companies.map((c) => (
                   <option key={c.id} value={c.slug}>
                     {c.name}
                   </option>
@@ -111,6 +116,7 @@ export const ExperiencesPage: React.FC = () => {
                 className="cp-select text-xs font-medium"
               >
                 <option value="ALL">All Cycles</option>
+                <option value="2026">2026 Cycle</option>
                 <option value="2025">2025 Cycle</option>
                 <option value="2024">2024 Cycle</option>
                 <option value="2023">2023 Cycle</option>
@@ -121,23 +127,29 @@ export const ExperiencesPage: React.FC = () => {
       </div>
 
       {/* Results Header */}
-      <div className="flex items-center justify-between text-xs text-slate-500 font-medium px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium px-1">
         <span>
-          Showing <strong>{experiences.length}</strong> verified experiences
+          Showing <strong className="text-slate-800">{experiences.length}</strong> verified experiences
         </span>
-        {(searchQuery || selectedCompanySlug !== 'ALL' || selectedOutcome !== 'ALL' || selectedYear !== 'ALL') && (
-          <button
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCompanySlug('ALL');
-              setSelectedOutcome('ALL');
-              setSelectedYear('ALL');
-            }}
-            className="text-brand-600 hover:text-brand-800 underline"
-          >
-            Reset Filters
-          </button>
-        )}
+        <div className="flex items-center gap-3">
+          <span className="hidden sm:inline text-slate-400">
+            Click any card for round-by-round questions
+          </span>
+          {(searchQuery || selectedCompanySlug !== 'ALL' || selectedOutcome !== 'ALL' || selectedYear !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCompanySlug('ALL');
+                setSelectedOutcome('ALL');
+                setSelectedYear('ALL');
+              }}
+              className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors font-semibold"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Experiences List */}
@@ -156,12 +168,17 @@ export const ExperiencesPage: React.FC = () => {
           }
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {experiences.map((exp) => (
-            <ExperienceCard key={exp.id} experience={exp} />
+            <ExperienceCard
+              key={exp.id}
+              experience={exp}
+              company={companiesBySlug.get(exp.companySlug)}
+            />
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 };

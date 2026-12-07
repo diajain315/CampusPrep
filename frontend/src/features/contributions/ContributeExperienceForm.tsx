@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Layers,
-  Plus,
   Trash2,
   CheckCircle2,
   AlertCircle,
@@ -10,8 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { CandidateOutcome, RoundInterviewDetail } from '@/types';
-import { DEMO_COMPANIES, DEMO_DRIVES } from '@/fixtures';
+import { Company, CampusDrive, CandidateOutcome, RoundInterviewDetail } from '@/types';
 import { apiClient } from '@/lib/api/client';
 import { useAuth } from '@/context/AuthContext';
 
@@ -19,8 +17,47 @@ export const ContributeExperienceForm: React.FC = () => {
   const navigate = useNavigate();
   const { role, currentUser } = useAuth();
 
-  const [selectedCompanyId, setSelectedCompanyId] = useState(DEMO_COMPANIES[0].id);
-  const [selectedDriveId, setSelectedDriveId] = useState(DEMO_DRIVES[0].id);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState('');
+  const [drives, setDrives] = useState<CampusDrive[]>([]);
+  const [driveId, setDriveId] = useState('');
+
+  useEffect(() => {
+    apiClient.getCompanies().then((list) => {
+      setCompanies(list);
+      if (list.length > 0) setSelectedCompanyId(list[0].id);
+    });
+  }, []);
+
+  useEffect(() => {
+    const comp = companies.find((c) => c.id === selectedCompanyId);
+    if (!comp) {
+      setDrives([]);
+      return;
+    }
+    apiClient.getDrivesByCompany(comp.slug).then((d) => {
+      setDrives(d);
+      setDriveId(d[0]?.id || '');
+    });
+  }, [selectedCompanyId, companies]);
+
+  const drive = drives.find(d => d.id === driveId) ?? drives[0];
+  const [roleId, setRoleId] = useState('');
+  const jobRole = drive?.jobRoles.find(r => r.id === roleId) ?? drive?.jobRoles[0];
+  const rounds = jobRole?.selectionProcess?.rounds ?? (jobRole as any)?.selectionRounds ?? [];
+
+  useEffect(() => {
+    setRoundDetails(
+      rounds.map((r: any) => ({
+        selectionRoundId: r.id,
+        roundNumber: r.roundNumber,
+        roundName: r.roundName || r.title || r.name || `Round ${r.roundNumber}`,
+        questionsAsked: '',
+        candidateApproach: '',
+        topicsCovered: [],
+      }))
+    );
+  }, [jobRole?.id]);
   const [outcome, setOutcome] = useState<CandidateOutcome>('OFFERED');
   const [overallSummary, setOverallSummary] = useState('');
   const [prepTips, setPrepTips] = useState('');
@@ -28,24 +65,7 @@ export const ContributeExperienceForm: React.FC = () => {
   // Structured round details (questions asked per round)
   const [roundDetails, setRoundDetails] = useState<
     Omit<RoundInterviewDetail, 'id'>[]
-  >([
-    {
-      selectionRoundId: 'round-1',
-      roundNumber: 1,
-      roundName: 'Online Assessment',
-      questionsAsked: '',
-      candidateApproach: '',
-      topicsCovered: ['Data Structures'],
-    },
-    {
-      selectionRoundId: 'round-2',
-      roundNumber: 2,
-      roundName: 'Technical Interview 1',
-      questionsAsked: '',
-      candidateApproach: '',
-      topicsCovered: ['Algorithms'],
-    },
-  ]);
+  >([]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -57,28 +77,7 @@ export const ContributeExperienceForm: React.FC = () => {
     role === 'MODERATOR' ||
     role === 'ADMINISTRATOR';
 
-  const handleAddRound = () => {
-    const nextRoundNumber = roundDetails.length + 1;
-    setRoundDetails([
-      ...roundDetails,
-      {
-        selectionRoundId: `round-${Date.now()}`,
-        roundNumber: nextRoundNumber,
-        roundName: `Technical Interview ${nextRoundNumber - 1}`,
-        questionsAsked: '',
-        candidateApproach: '',
-        topicsCovered: [],
-      },
-    ]);
-  };
-
-  const handleRemoveRound = (index: number) => {
-    if (roundDetails.length <= 1) return;
-    const updated = roundDetails
-      .filter((_, idx) => idx !== index)
-      .map((r, i) => ({ ...r, roundNumber: i + 1 })); // Re-sequence to 1..N
-    setRoundDetails(updated);
-  };
+  const handleRemoveRound = (index: number) => setRoundDetails(roundDetails.filter((_, i) => i !== index));
 
   const handleUpdateRound = (
     index: number,
@@ -93,7 +92,7 @@ export const ContributeExperienceForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isVerified) {
-      setErrorMsg('Rule 1 Violation: You must possess a verified @dau.ac.in institutional account to submit interview intelligence.');
+      setErrorMsg('You must sign in with a verified @dau.ac.in account to submit an interview experience.');
       return;
     }
 
@@ -102,15 +101,18 @@ export const ContributeExperienceForm: React.FC = () => {
       return;
     }
 
-    const company = DEMO_COMPANIES.find((c) => c.id === selectedCompanyId)!;
-    const drive = DEMO_DRIVES.find((d) => d.id === selectedDriveId) || DEMO_DRIVES[0];
+    const company = companies.find((c) => c.id === selectedCompanyId);
+    if (!company || !drive || !jobRole) { setErrorMsg('Choose a company, drive, and job role.'); return; }
 
     setIsSubmitting(true);
     setErrorMsg('');
 
     try {
       await apiClient.submitInterviewExperience({
-        campusDriveId: drive.id,
+        jobRoleId: jobRole.id,
+        participationConfirmed: true,
+        overallFeedback: overallSummary.trim(),
+        preparationAdvice: prepTips.trim() || undefined,
         companyId: company.id,
         companyName: company.name,
         companySlug: company.slug,
@@ -143,7 +145,7 @@ export const ContributeExperienceForm: React.FC = () => {
         </div>
         <h3 className="text-base font-bold text-slate-900">Institutional Verification Required</h3>
         <p className="text-xs text-slate-600 leading-relaxed">
-          In accordance with <strong>Rule 1 (Institutional Verification Barrier)</strong>, unverified users cannot submit interview experiences. Please switch your persona to <em>Verified Contributor</em> in the top-right navbar or verify your @dau.ac.in email.
+          Unverified visitors cannot submit interview experiences. Sign in with your verified <code className="bg-slate-100 px-1 rounded">@dau.ac.in</code> Google account to contribute.
         </p>
       </div>
     );
@@ -178,7 +180,7 @@ export const ContributeExperienceForm: React.FC = () => {
         <ShieldCheck className="w-5 h-5 text-brand-600 shrink-0 mt-0.5" />
         <div className="text-xs text-brand-900 leading-relaxed">
           <strong className="font-semibold block">Public Identity Protection:</strong>
-          This log will be signed with your Stable Pseudonym <code className="font-mono font-bold">{currentUser?.stablePseudonym}</code> and badge <span className="bg-white/80 px-1.5 py-0.5 rounded text-emerald-800 font-medium">Institution-verified email</span>. Your real name, student ID, and specific submission timestamp are completely excluded.
+          This log will be signed with your Stable Pseudonym <code className="font-mono font-bold">{currentUser?.stablePseudonym}</code> and badge <span className="bg-white/80 px-1.5 py-0.5 rounded text-emerald-800 font-medium">Institution-verified email</span>. Your personal name, student ID, and specific submission timestamp are completely excluded.
         </div>
       </div>
 
@@ -197,11 +199,11 @@ export const ContributeExperienceForm: React.FC = () => {
           </label>
           <select
             value={selectedCompanyId}
-            onChange={(e) => setSelectedCompanyId(e.target.value)}
+            onChange={(e) => { setSelectedCompanyId(e.target.value); setRoundDetails([]); }}
             className="cp-select text-xs font-medium"
             required
           >
-            {DEMO_COMPANIES.map((c) => (
+            {companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -214,14 +216,18 @@ export const ContributeExperienceForm: React.FC = () => {
             Campus Drive Cycle
           </label>
           <select
-            value={selectedDriveId}
-            onChange={(e) => setSelectedDriveId(e.target.value)}
+            value={drive?.id ?? ''}
+            onChange={(e) => { setDriveId(e.target.value); setRoundDetails([]); }}
             className="cp-select text-xs font-medium"
             required
           >
-            <option value="drive-1">DAU 2025 Placement Cycle</option>
-            <option value="drive-2">DAU 2024 Placement Cycle</option>
+            {drives.map(d => <option key={d.id} value={d.id}>DAU {d.recruitmentYear} Placement Cycle</option>)}
           </select>
+          <label>Job Role
+            <select className="cp-select" value={jobRole?.id ?? ''} onChange={e => { setRoleId(e.target.value); setRoundDetails([]); }}>
+              {drive?.jobRoles.map(r => <option key={r.id} value={r.id}>{r.title}</option>)}
+            </select>
+          </label>
         </div>
 
         <div>
@@ -277,15 +283,6 @@ export const ContributeExperienceForm: React.FC = () => {
             <Layers className="w-4 h-4 text-brand-600" />
             Detailed Selection Round Questions ({roundDetails.length} Rounds)
           </h3>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleAddRound}
-            leftIcon={<Plus className="w-3.5 h-3.5" />}
-          >
-            Add Round
-          </Button>
         </div>
 
         <div className="space-y-4">
@@ -318,7 +315,7 @@ export const ContributeExperienceForm: React.FC = () => {
                   <input
                     type="text"
                     value={round.roundName}
-                    onChange={(e) => handleUpdateRound(idx, 'roundName', e.target.value)}
+                    readOnly
                     placeholder="e.g. Technical Interview 1"
                     className="cp-input text-xs bg-white"
                     required

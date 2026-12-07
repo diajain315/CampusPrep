@@ -95,7 +95,7 @@ def test_selection_round_sequence_cannot_have_gaps():
 * **Test Business Invariants, Not Frameworks:** Do not write tests verifying that Django saves a model. Test that business rules are enforced (e.g., unverified users cannot post reviews; rejected posts never leak into public feeds).
 * **Honest Accounting of Test Gaps:** When filling out `TESTING.md`, report actual coverage honestly. If a rule is untested because of external complexity, state why. Professor Chander's rubric explicitly notes: *"A low count costs less than tests that assert nothing."*
 * **Identify Weak Tests Consciously:** Be prepared to identify at least one test as "weak" and explain why (e.g., relying on broad mocks instead of testing state mutations).
-* **Judicious Test Doubles:** Mock only external I/O boundaries (e.g., the SMTP mail server delivering OTPs). Do not mock domain entities or database transactions during integration testing.
+* **Judicious Test Doubles:** Mock only external I/O boundaries (e.g., Google signing certificate retrieval). Do not mock domain entities or database transactions during integration testing.
 
 ---
 

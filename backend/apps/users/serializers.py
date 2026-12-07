@@ -10,10 +10,25 @@ class PublicAuthorSerializer(serializers.ModelSerializer):
     """
     affiliation_label = serializers.SerializerMethodField()
 
+    @classmethod
+    def for_content(cls, content):
+        user = content.author
+        if user is None:
+            return None
+        anonymous = cls(user).data
+        if not content.reveal_identity:
+            return anonymous
+        identity = {"affiliation_label": anonymous["affiliation_label"]}
+        if name := user.get_full_name():
+            identity["name"] = name
+        if user.student_id:
+            identity["student_id"] = user.student_id
+        return identity
+
     class Meta:
         model = User
-        fields = ['stable_pseudonym', 'affiliation_label']
-        read_only_fields = ['stable_pseudonym', 'affiliation_label']
+        fields = ['username', 'affiliation_label']
+        read_only_fields = ['username', 'affiliation_label']
 
     def get_affiliation_label(self, obj) -> str:
         """

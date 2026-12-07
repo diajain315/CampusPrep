@@ -24,7 +24,7 @@ export const CompanyFilters: React.FC<CompanyFiltersProps> = ({
   industries,
 }) => {
   return (
-    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3 mb-6">
+    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
       <div className="flex flex-col md:flex-row gap-3">
         <div className="flex-1">
           <SearchInput

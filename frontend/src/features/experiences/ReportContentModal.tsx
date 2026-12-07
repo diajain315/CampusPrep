@@ -26,6 +26,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
   const [details, setDetails] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   // Risk categorization as defined in Issue 1
   const urgentReasons: ReportReason[] = [
@@ -41,6 +42,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setErrorMsg('');
     try {
       await apiClient.submitContentReport({
         reporterPseudonym: currentUser?.stablePseudonym || 'CommunityReporter',
@@ -53,7 +55,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
       });
       setIsSubmitted(true);
     } catch (err) {
-      console.error('Failed to submit report', err);
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit report. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -61,6 +63,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
 
   const handleClose = () => {
     setIsSubmitted(false);
+    setErrorMsg('');
     setDetails('');
     setReason('INACCURATE_INFORMATION');
     onClose();
@@ -99,6 +102,11 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          {errorMsg && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700">
+              {errorMsg}
+            </div>
+          )}
           <div>
             <label htmlFor="report-reason" className="block text-xs font-semibold text-slate-700 mb-1">
               Primary Reason for Report
@@ -111,7 +119,7 @@ export const ReportContentModal: React.FC<ReportContentModalProps> = ({
               required
             >
               <optgroup label="Urgent / Safety & Legal Flags (Immediate Suppression)">
-                <option value="PRIVACY_VIOLATION">Privacy / PII Violation (Doxxing, real name exposed)</option>
+                <option value="PRIVACY_VIOLATION">Privacy / PII Violation (Doxxing, personal name exposed)</option>
                 <option value="LEGAL_OR_NDA_VIOLATION">Confidentiality / NDA Breach (Proprietary questions)</option>
                 <option value="HARASSMENT">Harassment / Abusive Content</option>
                 <option value="COPYRIGHT_INFRINGEMENT">Copyright / Intellectual Property Infringement</option>

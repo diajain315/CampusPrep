@@ -52,4 +52,15 @@ describe('CompanyCard Component', () => {
     const link = screen.getByRole('link', { name: /View Drive Timeline/i });
     expect(link).toHaveAttribute('href', '/companies/test-corp');
   });
+
+  it('renders brand icon image when websiteUrl is provided', () => {
+    render(
+      <BrowserRouter>
+        <CompanyCard company={{ ...mockCompany, name: 'Amazon', slug: 'amazon', websiteUrl: 'https://www.amazon.jobs' }} />
+      </BrowserRouter>
+    );
+
+    const img = screen.getByRole('img', { name: 'Amazon logo' });
+    expect(img).toHaveAttribute('src', expect.stringContaining('amazon.com'));
+  });
 });

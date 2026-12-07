@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
   ShieldAlert,
-  AlertTriangle,
-  GitPullRequest,
   CheckCircle,
   XCircle,
   EyeOff,
   Clock,
-  HelpCircle,
 } from 'lucide-react';
 import { ContentReport, ContentRevision } from '@/types';
 import { apiClient } from '@/lib/api/client';
@@ -88,7 +85,7 @@ export const ModerationDashboard: React.FC = () => {
             The Content Moderation Queue & Triage workspace is restricted to accounts with <strong>Moderator</strong> or <strong>Administrator</strong> privileges.
           </p>
           <p className="text-xs text-slate-500">
-            Use the <strong>Interactive RBAC Persona Switcher</strong> in the top-right navbar to switch to <em>Moderator</em>.
+            Moderator or Placement Cell Administrator privileges can be assigned by an Administrator under the Admin Portal.
           </p>
         </div>
       </div>
@@ -119,13 +116,11 @@ export const ModerationDashboard: React.FC = () => {
         </div>
 
         {/* Status badges */}
-        <div className="flex items-center gap-2 text-xs">
-          <span className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
             {pendingReportsCount} Reports Pending
           </span>
-          <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-semibold flex items-center gap-1.5">
-            <GitPullRequest className="w-4 h-4 text-blue-600" />
+          <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-semibold">
             {pendingRevisionsCount} Edit Revisions
           </span>
         </div>
@@ -140,19 +135,16 @@ export const ModerationDashboard: React.FC = () => {
             id: 'REPORTS',
             label: 'Community Content Reports',
             count: pendingReportsCount,
-            icon: <AlertTriangle className="w-4 h-4" />,
           },
           {
             id: 'REVISIONS',
-            label: 'Content Revisions (Approved Decision 3)',
+            label: 'Content Revisions',
             count: pendingRevisionsCount,
-            icon: <GitPullRequest className="w-4 h-4" />,
           },
           {
             id: 'PENDING',
             label: 'Pre-Publication Queue',
             count: 1,
-            icon: <Clock className="w-4 h-4" />,
           },
         ]}
       />
@@ -160,12 +152,14 @@ export const ModerationDashboard: React.FC = () => {
       {/* Tab 1: Risk-Aware Content Reports Queue (Issue 1) */}
       {activeTab === 'REPORTS' && (
         <div className="space-y-4">
-          <div className="p-3 bg-brand-50 border border-brand-200 rounded-xl text-xs text-brand-900 leading-relaxed flex items-start gap-2.5">
-            <HelpCircle className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
-            <div>
-              <strong>Risk-Aware Publication Visibility Policy (Issue 1 Enforced):</strong> Reports flagged as <span className="font-semibold text-rose-700">URGENT</span> (Privacy/PII leaks, Harassment, NDA violation, Copyright) trigger immediate public suppression and escalate to <code>UNDER_REVIEW</code>. Ordinary reports remain visible during triage unless safety thresholds are reached.
-            </div>
-          </div>
+          <details className="p-3 bg-brand-50 border border-brand-200 rounded-xl text-xs text-brand-900 leading-relaxed">
+            <summary className="font-semibold cursor-pointer">
+              Moderation Policy Details
+            </summary>
+            <p className="mt-2">
+              Reports flagged as <span className="font-semibold text-rose-700">URGENT</span> (Privacy/PII leaks, Harassment, NDA violation, Copyright) trigger immediate public suppression and escalate to <code>UNDER_REVIEW</code>. Ordinary reports remain visible during triage unless safety thresholds are reached.
+            </p>
+          </details>
 
           {reports.length === 0 ? (
             <EmptyState title="No content reports" description="All reported content has been triaged." />
@@ -254,15 +248,17 @@ export const ModerationDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 2: Content Revisions (Approved Decision 3 & Issue 5) */}
+      {/* Tab 2: Content Revisions */}
       {activeTab === 'REVISIONS' && (
         <div className="space-y-4">
-          <div className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900 leading-relaxed flex items-start gap-2.5">
-            <HelpCircle className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
-            <div>
-              <strong>Re-Moderation Loop on Edits (Approved Decision 3 Enforced):</strong> When an author modifies live content, the original approved record remains discoverable to students. Changes spawn an un-published <code>ContentRevision</code> draft in <code>PENDING_REVISION</code>. Merging updates the live record; discarding preserves the original unchanged.
-            </div>
-          </div>
+          <details className="p-3 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900 leading-relaxed">
+            <summary className="font-semibold cursor-pointer">
+              How Content Revisions Work
+            </summary>
+            <p className="mt-2">
+              When an author edits published content, the live record stays visible while changes wait in <code>PENDING_REVISION</code>. Merging updates the live record; discarding leaves it unchanged.
+            </p>
+          </details>
 
           {revisions.length === 0 ? (
             <EmptyState title="No pending revisions" description="All author revisions have been processed." />

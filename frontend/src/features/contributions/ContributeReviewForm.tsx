@@ -1,14 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Star, ShieldCheck, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { DEMO_COMPANIES } from '@/fixtures';
-import { EmploymentStatus, JobRoleFamily, TenureBand } from '@/types';
+import { Company, EmploymentStatus, JobRoleFamily, TenureBand } from '@/types';
 import { apiClient } from '@/lib/api/client';
 import { useAuth } from '@/context/AuthContext';
 
 export const ContributeReviewForm: React.FC = () => {
-  const { role, currentUser } = useAuth();
-  const [selectedCompanyId, setSelectedCompanyId] = useState(DEMO_COMPANIES[0].id);
+  const { currentUser } = useAuth();
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState('');
   const [ratingOverall, setRatingOverall] = useState(4);
   const [ratingWlb, setRatingWlb] = useState(4);
   const [ratingCulture, setRatingCulture] = useState(4);
@@ -24,8 +24,15 @@ export const ContributeReviewForm: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  useEffect(() => {
+    apiClient.getCompanies().then((list) => {
+      setCompanies(list);
+      if (list.length > 0) setSelectedCompanyId(list[0].id);
+    }).catch(() => {});
+  }, []);
+
   const isAlumniQualified =
-    role === 'ALUMNI_CONTRIBUTOR' || role === 'MODERATOR' || role === 'ADMINISTRATOR';
+    currentUser?.isAlumniQualified === true;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,6 +43,12 @@ export const ContributeReviewForm: React.FC = () => {
       return;
     }
 
+    const company = companies.find((c) => c.id === selectedCompanyId);
+    if (!company) {
+      setErrorMsg('Please select a company from the directory.');
+      return;
+    }
+
     if (!pros.trim() || !cons.trim()) {
       setErrorMsg('Please provide both pros and cons regarding the engineering workplace.');
       return;
@@ -43,8 +56,6 @@ export const ContributeReviewForm: React.FC = () => {
 
     setIsSubmitting(true);
     setErrorMsg('');
-
-    const company = DEMO_COMPANIES.find((c) => c.id === selectedCompanyId)!;
 
     try {
       await apiClient.submitCompanyReview({
@@ -67,8 +78,8 @@ export const ContributeReviewForm: React.FC = () => {
         recruitmentYear: new Date().getFullYear(),
       });
       setSubmitted(true);
-    } catch {
-      setErrorMsg('Failed to submit review.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to submit review.');
     } finally {
       setIsSubmitting(false);
     }
@@ -82,7 +93,7 @@ export const ContributeReviewForm: React.FC = () => {
         </div>
         <h3 className="text-base font-bold text-slate-900">Alumni Qualification Required</h3>
         <p className="text-xs text-slate-600 leading-relaxed">
-          In accordance with the <strong>Alumni Company Review Policy</strong>, workplace assessments require an approved <em>Alumni Qualification Declaration</em> confirming graduation and professional employment experience. Please switch your persona to <strong>Alumni Contributor</strong> in the navbar to test this form.
+          In accordance with the <strong>Alumni Company Review Policy</strong>, workplace assessments require an approved <em>Alumni Qualification Declaration</em> confirming graduation and professional employment experience.
         </p>
       </div>
     );
@@ -128,7 +139,7 @@ export const ContributeReviewForm: React.FC = () => {
             className="cp-select text-xs font-medium"
             required
           >
-            {DEMO_COMPANIES.map((c) => (
+            {companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>

@@ -37,24 +37,26 @@ const REVISIONS_STORAGE_KEY = 'campusprep_demo_revisions';
 // Helper to simulate network latency for authentic UI loading states
 const delay = (ms = 80): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-function getStoredItem<T>(key: string, fallback: T): T {
-  try {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function setStoredItem<T>(key: string, data: T): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-  } catch (err) {
-    console.warn(`Failed to persist ${key} to localStorage:`, err);
-  }
-}
-
 export class DevelopmentDataAdapter {
+  constructor(private readonly scope = "public") {}
+
+  private getStoredItem<T>(key: string, fallback: T): T {
+    try {
+      const item = localStorage.getItem(key + ":" + this.scope);
+      return item ? JSON.parse(item) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private setStoredItem<T>(key: string, data: T): void {
+    try {
+      localStorage.setItem(key + ":" + this.scope, JSON.stringify(data));
+    } catch (err) {
+      console.warn(`Failed to persist ${key} to localStorage:`, err);
+    }
+  }
+
   // --- Companies ---
   async getCompanies(query?: string, industry?: string): Promise<Company[]> {
     await delay();
@@ -82,12 +84,12 @@ export class DevelopmentDataAdapter {
   // --- Campus Drives ---
   async getDrivesByCompany(companySlug: string): Promise<CampusDrive[]> {
     await delay();
-    return DEMO_DRIVES.filter((d) => d.companySlug === companySlug);
+    return DEMO_DRIVES.filter((d) => d.companySlug === companySlug && (d.status === 'APPROVED' || d.status === 'REPORTED'));
   }
 
   async getAllDrives(): Promise<CampusDrive[]> {
     await delay();
-    return [...DEMO_DRIVES];
+    return DEMO_DRIVES.filter(d => d.status === 'APPROVED' || d.status === 'REPORTED');
   }
 
   // --- Interview Experiences ---
@@ -98,7 +100,7 @@ export class DevelopmentDataAdapter {
     searchQuery?: string;
   }): Promise<InterviewExperience[]> {
     await delay();
-    const stored = getStoredItem<InterviewExperience[]>(EXPERIENCES_STORAGE_KEY, DEMO_EXPERIENCES);
+    const stored = this.getStoredItem<InterviewExperience[]>(EXPERIENCES_STORAGE_KEY, DEMO_EXPERIENCES);
     let result = stored.filter((exp) => exp.status === 'APPROVED' || exp.status === 'REPORTED');
 
     if (filters?.companySlug) {
@@ -134,15 +136,15 @@ export class DevelopmentDataAdapter {
       status: 'PENDING', // Submissions enter pre-publication moderation queue
       upvotesCount: 0,
     };
-    const stored = getStoredItem<InterviewExperience[]>(EXPERIENCES_STORAGE_KEY, DEMO_EXPERIENCES);
-    setStoredItem(EXPERIENCES_STORAGE_KEY, [newExperience, ...stored]);
+    const stored = this.getStoredItem<InterviewExperience[]>(EXPERIENCES_STORAGE_KEY, DEMO_EXPERIENCES);
+    this.setStoredItem(EXPERIENCES_STORAGE_KEY, [newExperience, ...stored]);
     return newExperience;
   }
 
   // --- Company Reviews ---
   async getCompanyReviews(companyId?: string): Promise<CompanyReview[]> {
     await delay();
-    const stored = getStoredItem<CompanyReview[]>(REVIEWS_STORAGE_KEY, DEMO_REVIEWS);
+    const stored = this.getStoredItem<CompanyReview[]>(REVIEWS_STORAGE_KEY, DEMO_REVIEWS);
     let result = stored.filter((r) => r.status === 'APPROVED');
     if (companyId) {
       result = result.filter((r) => r.companyId === companyId);
@@ -157,15 +159,15 @@ export class DevelopmentDataAdapter {
       id: `rev-${Date.now()}`,
       status: 'PENDING',
     };
-    const stored = getStoredItem<CompanyReview[]>(REVIEWS_STORAGE_KEY, DEMO_REVIEWS);
-    setStoredItem(REVIEWS_STORAGE_KEY, [newReview, ...stored]);
+    const stored = this.getStoredItem<CompanyReview[]>(REVIEWS_STORAGE_KEY, DEMO_REVIEWS);
+    this.setStoredItem(REVIEWS_STORAGE_KEY, [newReview, ...stored]);
     return newReview;
   }
 
   // --- Preparation Resources ---
   async getResources(topic?: string, search?: string): Promise<PreparationResource[]> {
     await delay();
-    const stored = getStoredItem<PreparationResource[]>(RESOURCES_STORAGE_KEY, DEMO_RESOURCES);
+    const stored = this.getStoredItem<PreparationResource[]>(RESOURCES_STORAGE_KEY, DEMO_RESOURCES);
     let result = stored.filter((r) => r.status === 'APPROVED');
     if (topic && topic !== 'ALL') {
       result = result.filter((r) => r.topic.toLowerCase() === topic.toLowerCase());
@@ -189,22 +191,22 @@ export class DevelopmentDataAdapter {
       id: `res-${Date.now()}`,
       status: 'APPROVED', // Resources use post-publication moderation
     };
-    const stored = getStoredItem<PreparationResource[]>(RESOURCES_STORAGE_KEY, DEMO_RESOURCES);
-    setStoredItem(RESOURCES_STORAGE_KEY, [newRes, ...stored]);
+    const stored = this.getStoredItem<PreparationResource[]>(RESOURCES_STORAGE_KEY, DEMO_RESOURCES);
+    this.setStoredItem(RESOURCES_STORAGE_KEY, [newRes, ...stored]);
     return newRes;
   }
 
   // --- Personal Workspace: Tasks ---
   async getWorkspaceTasks(): Promise<PreparationTask[]> {
     await delay();
-    return getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
+    return this.getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
   }
 
   async toggleTaskCompletion(taskId: string): Promise<PreparationTask | null> {
     await delay(50);
-    const tasks = getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
+    const tasks = this.getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
     const updated = tasks.map((t) => (t.id === taskId ? { ...t, isCompleted: !t.isCompleted } : t));
-    setStoredItem(TASKS_STORAGE_KEY, updated);
+    this.setStoredItem(TASKS_STORAGE_KEY, updated);
     return updated.find((t) => t.id === taskId) || null;
   }
 
@@ -219,35 +221,35 @@ export class DevelopmentDataAdapter {
       isCompleted: false,
       createdAt: new Date().toISOString().split('T')[0],
     };
-    const tasks = getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
-    setStoredItem(TASKS_STORAGE_KEY, [newTask, ...tasks]);
+    const tasks = this.getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
+    this.setStoredItem(TASKS_STORAGE_KEY, [newTask, ...tasks]);
     return newTask;
   }
 
   async deletePreparationTask(taskId: string): Promise<boolean> {
     await delay(50);
-    const tasks = getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
+    const tasks = this.getStoredItem<PreparationTask[]>(TASKS_STORAGE_KEY, DEMO_INITIAL_TASKS);
     const filtered = tasks.filter((t) => t.id !== taskId);
-    setStoredItem(TASKS_STORAGE_KEY, filtered);
+    this.setStoredItem(TASKS_STORAGE_KEY, filtered);
     return true;
   }
 
   // --- Personal Workspace: Bookmarks ---
   async getBookmarks(): Promise<Bookmark[]> {
     await delay();
-    return getStoredItem<Bookmark[]>(BOOKMARKS_STORAGE_KEY, DEMO_INITIAL_BOOKMARKS);
+    return this.getStoredItem<Bookmark[]>(BOOKMARKS_STORAGE_KEY, DEMO_INITIAL_BOOKMARKS);
   }
 
   async toggleBookmark(bookmark: Omit<Bookmark, 'id' | 'createdAt' | 'userId'>): Promise<{ bookmarked: boolean }> {
     await delay(60);
-    const bookmarks = getStoredItem<Bookmark[]>(BOOKMARKS_STORAGE_KEY, DEMO_INITIAL_BOOKMARKS);
+    const bookmarks = this.getStoredItem<Bookmark[]>(BOOKMARKS_STORAGE_KEY, DEMO_INITIAL_BOOKMARKS);
     const existingIndex = bookmarks.findIndex(
       (b) => b.contentType === bookmark.contentType && b.objectId === bookmark.objectId
     );
 
     if (existingIndex >= 0) {
       bookmarks.splice(existingIndex, 1);
-      setStoredItem(BOOKMARKS_STORAGE_KEY, bookmarks);
+      this.setStoredItem(BOOKMARKS_STORAGE_KEY, bookmarks);
       return { bookmarked: false };
     } else {
       const newBookmark: Bookmark = {
@@ -256,25 +258,25 @@ export class DevelopmentDataAdapter {
         userId: 'user-demo',
         createdAt: new Date().toISOString().split('T')[0],
       };
-      setStoredItem(BOOKMARKS_STORAGE_KEY, [newBookmark, ...bookmarks]);
+      this.setStoredItem(BOOKMARKS_STORAGE_KEY, [newBookmark, ...bookmarks]);
       return { bookmarked: true };
     }
   }
 
   async isBookmarked(contentType: Bookmark['contentType'], objectId: string): Promise<boolean> {
-    const bookmarks = getStoredItem<Bookmark[]>(BOOKMARKS_STORAGE_KEY, DEMO_INITIAL_BOOKMARKS);
+    const bookmarks = this.getStoredItem<Bookmark[]>(BOOKMARKS_STORAGE_KEY, DEMO_INITIAL_BOOKMARKS);
     return bookmarks.some((b) => b.contentType === contentType && b.objectId === objectId);
   }
 
   // --- Moderation Operations ---
   async getModerationRevisions(): Promise<ContentRevision[]> {
     await delay();
-    return getStoredItem<ContentRevision[]>(REVISIONS_STORAGE_KEY, DEMO_MODERATION_ITEMS.revisions);
+    return this.getStoredItem<ContentRevision[]>(REVISIONS_STORAGE_KEY, DEMO_MODERATION_ITEMS.revisions);
   }
 
   async getModerationReports(): Promise<ContentReport[]> {
     await delay();
-    return getStoredItem<ContentReport[]>(REPORTS_STORAGE_KEY, DEMO_MODERATION_ITEMS.reports);
+    return this.getStoredItem<ContentReport[]>(REPORTS_STORAGE_KEY, DEMO_MODERATION_ITEMS.reports);
   }
 
   async submitContentReport(report: Omit<ContentReport, 'id' | 'status' | 'createdAt'>): Promise<ContentReport> {
@@ -285,14 +287,14 @@ export class DevelopmentDataAdapter {
       status: 'PENDING_REVIEW',
       createdAt: new Date().toISOString().split('T')[0],
     };
-    const reports = getStoredItem<ContentReport[]>(REPORTS_STORAGE_KEY, DEMO_MODERATION_ITEMS.reports);
-    setStoredItem(REPORTS_STORAGE_KEY, [newReport, ...reports]);
+    const reports = this.getStoredItem<ContentReport[]>(REPORTS_STORAGE_KEY, DEMO_MODERATION_ITEMS.reports);
+    this.setStoredItem(REPORTS_STORAGE_KEY, [newReport, ...reports]);
     return newReport;
   }
 
   async resolveContentReport(reportId: string, action: 'SUPPRESS' | 'DISMISS'): Promise<boolean> {
     await delay(100);
-    const reports = getStoredItem<ContentReport[]>(REPORTS_STORAGE_KEY, DEMO_MODERATION_ITEMS.reports);
+    const reports = this.getStoredItem<ContentReport[]>(REPORTS_STORAGE_KEY, DEMO_MODERATION_ITEMS.reports);
     const updated = reports.map((r) =>
       r.id === reportId
         ? {
@@ -301,13 +303,13 @@ export class DevelopmentDataAdapter {
           }
         : r
     );
-    setStoredItem(REPORTS_STORAGE_KEY, updated);
+    this.setStoredItem(REPORTS_STORAGE_KEY, updated);
     return true;
   }
 
   async resolveContentRevision(revisionId: string, action: 'MERGE' | 'DISCARD'): Promise<boolean> {
     await delay(100);
-    const revisions = getStoredItem<ContentRevision[]>(REVISIONS_STORAGE_KEY, DEMO_MODERATION_ITEMS.revisions);
+    const revisions = this.getStoredItem<ContentRevision[]>(REVISIONS_STORAGE_KEY, DEMO_MODERATION_ITEMS.revisions);
     const updated = revisions.map((r) =>
       r.id === revisionId
         ? {
@@ -316,9 +318,10 @@ export class DevelopmentDataAdapter {
           }
         : r
     );
-    setStoredItem(REVISIONS_STORAGE_KEY, updated);
+    this.setStoredItem(REVISIONS_STORAGE_KEY, updated);
     return true;
   }
 }
 
-export const developmentAdapter = new DevelopmentDataAdapter();
+export let developmentAdapter = new DevelopmentDataAdapter();
+export function scopeFixtureData(id?: string) { developmentAdapter = new DevelopmentDataAdapter(id); }
