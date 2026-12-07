@@ -37,3 +37,6 @@
 1. **Recruitment Lifecycle Status vs. Publication Status:** `CampusDrive.lifecycle_status` tracks real-world event progress (`UPCOMING`, `ONGOING`, `COMPLETED`, `CANCELLED`); `status` (`PublicationStatus`) tracks moderation visibility (`APPROVED`, `PENDING`, etc.).
 2. **Recruitment Cycle vs. Joining Batch:** `RecruitmentCycle.end_year` is the placement-season end year (`2026–27` → `2027`); `joining_batch` is derived from the student's `student_id` prefix (`2023...` → `2023`).
 3. **Company vs. Campus Drive:** Compensation (`total_ctc`, `base_salary`, `monthly_stipend`) belongs strictly to `JobRole` within a `CampusDrive`, never directly to `Company`.
+
+## 3. Flagged Ambiguities
+- Compensation (`ctc_package`, `base_salary`, `monthly_stipend`) belongs strictly to `JobRole` within a `CampusDrive`, never directly to `Company`.
