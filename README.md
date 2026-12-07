@@ -2,7 +2,8 @@
 
 **Target Institution:** Dhirubhai Ambani University (DAU), Gandhinagar  
 **Academic Context:** IT643 — Software Design and Testing  
-**Architecture:** Monorepo (Django REST Framework Backend + React/TypeScript Frontend + Neon Serverless PostgreSQL)
+**Architecture:** Monorepo (Django REST Framework Backend + React/TypeScript Frontend + Neon Serverless PostgreSQL)  
+**Backend Deployment (Render):** [https://campusprep-9jai.onrender.com](https://campusprep-9jai.onrender.com)
 
 ---
 
@@ -219,7 +220,15 @@ npm run build
 
 ---
 
-## 9. Academic & Design Documentation
+## 9. Production Deployment (Render + Vercel)
+
+* **Backend (Render):** Deployed at `https://campusprep-9jai.onrender.com`.
+* **Frontend (Vercel):** Configured via `frontend/vercel.json` to proxy `/api/*` requests to `https://campusprep-9jai.onrender.com/api/$1` (same-origin) with SPA fallback to `/index.html`.
+* **Vercel Root Directory:** Set to `frontend` when importing the repository into Vercel.
+
+---
+
+## 10. Academic & Design Documentation
 
 For in-depth architectural contracts and domain analysis, refer to:
 * **[PROJECT_CONTEXT.md](file:///c:/Users/amanr/OneDrive/Documents/Projects/CampusPrep/documents/PROJECT_CONTEXT.md):** Complete architectural specification, security models, data flows, and Approved Architectural Decisions Log.
