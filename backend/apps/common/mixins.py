@@ -8,6 +8,7 @@ class ContributedContentMixin(models.Model):
     Abstract base mixin for all moderatable contributor submissions.
     Ensures consistent lifecycle status, author tracking, and audit timestamps.
     """
+    reveal_identity = models.BooleanField(default=False)
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
