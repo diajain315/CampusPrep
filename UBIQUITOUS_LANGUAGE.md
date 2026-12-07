@@ -1,5 +1,7 @@
 # Ubiquitous Language — CampusPrep (IT643)
 
+## 2. Terminology Table & Code Mapping
+
 | Term | Definition | Aliases to avoid | Named in code at |
 | :--- | :--- | :--- | :--- |
 | **Company** | Persistent corporate employer conducting recruitment. | Recruiter, Org, Business, Firm | `backend/apps/companies/models.py:6` |
