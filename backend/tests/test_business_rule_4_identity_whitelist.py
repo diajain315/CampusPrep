@@ -14,13 +14,11 @@ class TestBusinessRule4IdentityWhitelistIsolation:
     def test_public_author_serializer_whitelists_only_pseudonym_and_affiliation(self):
         # Arrange: User with private institutional details
         user = User.objects.create_user(
-            username="secret_student_202201001",
             first_name="Aarav",
             last_name="Sharma",
-            email="aarav.personal@gmail.com",
-            institutional_email="202201001@dau.ac.in",
+            email="202201001@dau.ac.in",
             password="confidential_password_xyz",
-            stable_pseudonym="CampusExplorer_99",
+            username="CampusExplorer_99",
             is_verified_contributor=True
         )
 
@@ -29,12 +27,13 @@ class TestBusinessRule4IdentityWhitelistIsolation:
         data = serializer.data
 
         # Assert: Whitelist check
-        assert set(data.keys()) == {'stable_pseudonym', 'affiliation_label'}
-        assert data['stable_pseudonym'] == "CampusExplorer_99"
+        assert set(data.keys()) == {'username', 'affiliation_label'}
+        assert data["username"] == user.username
+        assert user.username.startswith("CampusExplorer_")
         assert data['affiliation_label'] == "Institution-verified email"
 
         # Assert: PII explicitly absent
-        assert 'username' not in data
+        assert 'student_id' not in data
         assert 'email' not in data
         assert 'institutional_email' not in data
         assert 'first_name' not in data
@@ -44,8 +43,7 @@ class TestBusinessRule4IdentityWhitelistIsolation:
     def test_alumni_qualification_affiliation_label(self):
         # Arrange: Alumni qualified contributor
         alumni = User.objects.create_user(
-            username="alumni_grad_2023",
-            stable_pseudonym="CampusSenior_12",
+            username="CampusSenior_12",
             is_verified_contributor=True,
             is_alumni_qualified=True
         )

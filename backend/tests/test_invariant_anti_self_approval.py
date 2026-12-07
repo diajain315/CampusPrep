@@ -2,7 +2,7 @@ import pytest
 from datetime import date
 from django.core.exceptions import PermissionDenied
 from apps.users.models import User, AlumniQualificationDeclaration
-from apps.universities.models import University
+from apps.drives.models import JobRole, SelectionProcess
 from apps.companies.models import Company, CompanyProposal
 from apps.drives.models import CampusDrive
 from apps.experiences.models import InterviewExperience
@@ -33,32 +33,22 @@ class TestInvariantAntiSelfApproval:
     @pytest.fixture
     def setup_data(self):
         moderator = User.objects.create_user(
-            username="mod_tester",
             password="password123",
             is_moderator=True,
             is_verified_contributor=True,
-            stable_pseudonym="ModExplorer_1"
-        )
-        university = University.objects.create(
-            name="Dhirubhai Ambani University",
-            short_name="DAU",
-            domain="dau.ac.in",
-            city="Gandhinagar",
-            state="Gujarat"
+            username="ModExplorer_1"
         )
         company = Company.objects.create(
             name="Tata Consultancy Services",
             industry="IT Services"
         )
         drive = CampusDrive.objects.create(
-            university=university,
             company=company,
             recruitment_year=2026,
             eligibility_summary="All B.Tech streams"
         )
         return {
             'moderator': moderator,
-            'university': university,
             'company': company,
             'drive': drive,
         }
@@ -68,7 +58,7 @@ class TestInvariantAntiSelfApproval:
         moderator = setup_data['moderator']
         experience = InterviewExperience.objects.create(
             author=moderator,
-            campus_drive=setup_data['drive'],
+            job_role=JobRole.objects.create(campus_drive=setup_data['drive'], title='Engineer'),
             candidate_outcome=CandidateOutcome.OFFERED,
             overall_feedback="Self authored interview account."
         )
@@ -127,7 +117,7 @@ class TestInvariantAntiSelfApproval:
         moderator = setup_data['moderator']
         live_experience = InterviewExperience.objects.create(
             author=moderator,
-            campus_drive=setup_data['drive'],
+            job_role=JobRole.objects.create(campus_drive=setup_data['drive'], title='Engineer'),
             candidate_outcome=CandidateOutcome.OFFERED,
             overall_feedback="Initial approved text",
             status=PublicationStatus.APPROVED

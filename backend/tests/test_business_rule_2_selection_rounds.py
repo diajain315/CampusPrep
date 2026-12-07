@@ -1,5 +1,5 @@
 import pytest
-from apps.universities.models import University
+from apps.drives.models import JobRole, SelectionProcess
 from apps.companies.models import Company
 from apps.drives.models import CampusDrive
 from apps.drives.services import DriveService
@@ -17,36 +17,30 @@ class TestBusinessRule2SelectionRoundSequenceContinuity:
 
     @pytest.fixture
     def sample_drive(self):
-        uni = University.objects.create(
-            name="Dhirubhai Ambani University",
-            short_name="DAU",
-            domain="dau.ac.in",
-            city="Gandhinagar",
-            state="Gujarat"
-        )
         comp = Company.objects.create(
             name="Google India",
             industry="Technology",
             website="https://careers.google.com"
         )
-        return CampusDrive.objects.create(
-            university=uni,
+        drive = CampusDrive.objects.create(
             company=comp,
             recruitment_year=2026,
             eligibility_summary="B.Tech ICT/CS CPI >= 7.5"
         )
 
+        return SelectionProcess.objects.create(job_role=JobRole.objects.create(campus_drive=drive, title="Engineer"))
+
     def test_adding_rounds_sequentially_succeeds(self, sample_drive):
         # Arrange & Act: Add Round 1 and Round 2
         round_1 = DriveService.add_selection_round(
-            drive=sample_drive,
+            process=sample_drive,
             round_number=1,
             name="Online Assessment",
             round_type=RoundType.ONLINE_ASSESSMENT,
             difficulty=Difficulty.MEDIUM
         )
         round_2 = DriveService.add_selection_round(
-            drive=sample_drive,
+            process=sample_drive,
             round_number=2,
             name="Technical Interview 1",
             round_type=RoundType.TECHNICAL_INTERVIEW,
@@ -61,7 +55,7 @@ class TestBusinessRule2SelectionRoundSequenceContinuity:
     def test_adding_round_with_sequence_gap_raises_exception(self, sample_drive):
         # Arrange: Drive currently has only Round 1
         DriveService.add_selection_round(
-            drive=sample_drive,
+            process=sample_drive,
             round_number=1,
             name="Online Assessment",
             round_type=RoundType.ONLINE_ASSESSMENT
@@ -70,7 +64,7 @@ class TestBusinessRule2SelectionRoundSequenceContinuity:
         # Act & Assert: Attempting to insert Round 3 directly creates a gap
         with pytest.raises(SequenceGapException) as exc_info:
             DriveService.add_selection_round(
-                drive=sample_drive,
+                process=sample_drive,
                 round_number=3,
                 name="Technical Interview",
                 round_type=RoundType.TECHNICAL_INTERVIEW
@@ -82,7 +76,7 @@ class TestBusinessRule2SelectionRoundSequenceContinuity:
     def test_adding_duplicate_round_number_raises_exception(self, sample_drive):
         # Arrange: Setup Round 1
         DriveService.add_selection_round(
-            drive=sample_drive,
+            process=sample_drive,
             round_number=1,
             name="Online Assessment",
             round_type=RoundType.ONLINE_ASSESSMENT
@@ -91,7 +85,7 @@ class TestBusinessRule2SelectionRoundSequenceContinuity:
         # Act & Assert: Attempting to insert another Round 1 raises DuplicateRoundNumberException
         with pytest.raises(DuplicateRoundNumberException) as exc_info:
             DriveService.add_selection_round(
-                drive=sample_drive,
+                process=sample_drive,
                 round_number=1,
                 name="Duplicate OA",
                 round_type=RoundType.CODING_TEST

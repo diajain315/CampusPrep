@@ -18,14 +18,12 @@ class TestArchitecturalDecision3ContentRevisionTraceability:
     @pytest.fixture
     def setup_review(self):
         author = User.objects.create_user(
-            username="alumni_review_author",
             is_alumni_qualified=True,
-            stable_pseudonym="CampusAlum_77"
+            username="CampusAlum_77"
         )
         moderator = User.objects.create_user(
-            username="board_moderator",
             is_moderator=True,
-            stable_pseudonym="Mod_Inspector"
+            username="Mod_Inspector"
         )
         company = Company.objects.create(name="Microsoft IDC", industry="Enterprise Software")
         review = CompanyReview.objects.create(
@@ -59,7 +57,6 @@ class TestArchitecturalDecision3ContentRevisionTraceability:
             instance=review,
             proposed_payload={
                 'pros': "Updated: Great learning curve, inclusive mentors, and newly expanded hybrid policy.",
-                'advice_to_management': "Accelerate internal promotion feedback loops."
             }
         )
 
