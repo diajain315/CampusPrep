@@ -81,10 +81,7 @@ The platform implements Role-Based Access Control (RBAC) governed by the princip
 │                                                                        │
 │  [Public Visitor]                                                      │
 │        │                                                               │
-│        ▼ (Sign up / Login)                                             │
-│  [Registered User] ──────► Access Personal Workspace & Bookmarks       │
-│        │                                                               │
-│        ▼ (Verify @dau.ac.in institutional email)                       │
+│        ▼ (DAU Google Workspace sign-in)                                │
 │  [Verified Contributor] ──► Submit Interview Experiences & Drives      │
 │        │                                                               │
 │        ▼ (Approve Alumni Qualification Declaration)                    │
@@ -121,12 +118,9 @@ The platform implements Role-Based Access Control (RBAC) governed by the princip
 ### 4.1 Institutional Affiliation Verification
 * **Initial Institution:** Dhirubhai Ambani University (`DAU`).
 * **Approved Domain Pattern:** `@dau.ac.in`.
-* **Verification Workflow:**
-  1. A `Registered User` inputs their institutional email (`institutional_email`, separate from their login `email`).
-  2. The platform generates a secure 6-digit cryptographic Time-based One-Time Password (`VerificationChallenge`) with a 15-minute expiration.
-  3. The challenge is dispatched to the user's institutional inbox.
-  4. Upon successful validation, `user.is_institutional_verified` is set to `True`, and the user's role transitions to `Verified Contributor`.
-* **Abuse Prevention:** Rate-limited to at most 3 OTP generation requests per 15-minute window per IP/email to prevent mail bombing.
+* Google Identity Services popup sign-in replaces password registration and OTP verification. Django validates the ID token signature, issuer, audience, expiry, verified email, exact email domain and Google Workspace hosted domain.
+* The unique Google subject identifies an account. Matching email alone cannot link accounts. First sign-in grants Verified Contributor status. Inactive and banned accounts cannot sign in. Public browsing requires no session.
+* Authentication uses a CSRF-protected Django session through the same-origin API. The private session profile and public author whitelist have separate contracts.
 
 ### 4.2 Lifetime Alumni Email Handling & Review Qualification
 * **The Domain Nuance:** DAU grants lifetime email accounts (`@dau.ac.in`) to both active students and alumni. Therefore, possessing a `@dau.ac.in` address confirms university affiliation, but does NOT independently prove alumni status or corporate employment.
@@ -259,7 +253,7 @@ To fulfill the IT643 requirement for **"One boundary — where your core logic s
 │              APPLICATION & DOMAIN SERVICE LAYER (PURE PYTHON)          │
 │                                                                        │
 │   - DriveService (Enforces sequence continuity & drive invariants)     │
-│   - VerificationService (Enforces OTP crypto & role transitions)       │
+│   - authenticate_google (validates Workspace identity)       │
 │   - ModerationService (Enforces moderation queue & revision drafts)    │
 │   - WorkspaceService (Enforces ownership & boundary isolation)         │
 │                                                                        │
@@ -309,7 +303,9 @@ TABLE users (
     university_id UUID REFERENCES universities(id) ON DELETE SET NULL, -- Multi-university affiliation
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    institutional_email VARCHAR(255) UNIQUE, -- separate from login email; protected PII
+    google_sub VARCHAR(255) UNIQUE,
+    is_banned BOOLEAN DEFAULT FALSE,
+    institutional_email VARCHAR(255) UNIQUE, -- protected PII
     stable_pseudonym VARCHAR(100) UNIQUE NOT NULL,
     role VARCHAR(50) NOT NULL DEFAULT 'REGISTERED_USER',
     is_institutional_verified BOOLEAN DEFAULT FALSE,
@@ -317,6 +313,7 @@ TABLE users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- Historical schema only. Google sign-in never creates verification challenges.
 TABLE verification_challenges (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -530,9 +527,10 @@ TABLE moderation_actions (
   }
   ```
 * **Key Endpoints Overview:**
-  * `POST /api/v1/auth/register/` — Create registered user.
-  * `POST /api/v1/auth/request-otp/` — Request verification OTP for `@dau.ac.in`.
-  * `POST /api/v1/auth/verify-otp/` — Validate OTP, unlock `Verified Contributor`.
+  * `GET /api/v1/auth/me/` returns the private user (or null) and CSRF token.
+  * `POST /api/v1/auth/google/` exchanges a Google credential for a session.
+  * `POST /api/v1/auth/logout/` ends the session.
+
   * `GET  /api/v1/companies/` — Search/filter published companies.
   * `GET  /api/v1/companies/{slug}/` — Retrieve company details + drives summary.
   * `GET  /api/v1/drives/?university=dau&year=2025` — Historical campus drives list.
@@ -565,14 +563,14 @@ def test_unverified_contributor_cannot_submit_interview_experience():
 ### 13.2 Test Hierarchy & Doubles
 1. **Unit Tests (Domain Services):** Zero database or network dependencies. Blazingly fast, testing pure business logic (ordering invariants, role checks, pseudonym generator).
 2. **Integration Tests (API Endpoints):** Test complete HTTP request-response cycle, database transactions, and permission guards using `pytest-django`.
-3. **Test Doubles:** External side-effects (e.g., SMTP email dispatch for OTP) must be isolated behind an `EmailSender` interface and substituted with an in-memory fake test double during testing.
+3. Authentication tests substitute local Google signing keys at the certificate-fetch boundary.
 
 ### 13.3 Automated Verification Matrix
 To ensure code never diverges from this document and the Ubiquitous Language specification, the following automated test suites enforce every canonical business rule:
 
 | Rule # | Canonical Business Rule / Invariant | Automated Test File | Passing Assertion / Target Service |
 | :--- | :--- | :--- | :--- |
-| **Rule 1** | **Institutional Verification Barrier** (unverified users blocked from submitting campus intelligence) | `backend/tests/test_business_rule_1_verification_barrier.py` | `IsVerifiedContributor`, `VerificationService.validate_otp` |
+| **Rule 1** | **Institutional Verification Barrier** (unverified users blocked from submitting campus intelligence) | `backend/tests/test_business_rule_1_verification_barrier.py` | `IsVerifiedContributor`, `authenticate_google` |
 | **Rule 2** | **Selection Round Sequence Continuity** (strictly contiguous 1..N sequence, gap detection) | `backend/tests/test_business_rule_2_selection_rounds.py` | `SequenceGapException`, `DuplicateRoundNumberException` |
 | **Rule 3** | **Moderation Visibility Guard** (only `APPROVED` and `REPORTED` serialized in public feeds) | `backend/tests/test_business_rule_3_moderation_visibility.py` | `PUBLIC_VISIBLE_STATUSES`, `ModerationService.review_submission` |
 | **Rule 4** | **Identity Whitelist Isolation** (zero PII leakage, `stable_pseudonym` only) | `backend/tests/test_business_rule_4_identity_whitelist.py` | `PublicAuthorSerializer` strict whitelist isolation |
