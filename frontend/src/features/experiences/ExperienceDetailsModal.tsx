@@ -74,11 +74,11 @@ export const ExperienceDetailsModal: React.FC<ExperienceDetailsModalProps> = ({
         <div>
           <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-brand-600" />
-            Selection Round Breakdown ({experience.roundDetails.length} Rounds)
+            Selection Round Breakdown ({(experience.roundDetails || []).length} Rounds)
           </h4>
 
           <div className="space-y-4">
-            {experience.roundDetails.map((detail) => (
+            {(experience.roundDetails || []).map((detail) => (
               <div
                 key={detail.id}
                 className="p-4 bg-white border border-slate-200 rounded-xl space-y-3 shadow-xs"
@@ -132,7 +132,7 @@ export const ExperienceDetailsModal: React.FC<ExperienceDetailsModalProps> = ({
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-500 flex items-start gap-2">
           <HelpCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
           <span>
-            <strong>Academic Privacy Standard:</strong> Specific submission timestamps are masked to Recruitment Cycle year ({experience.recruitmentYear}) to protect contributor identity from small-cohort re-identification.
+            <strong>Privacy Protection:</strong> Specific submission timestamps are masked to Recruitment Cycle year ({experience.recruitmentYear}) to protect contributor identity from small-cohort re-identification.
           </span>
         </div>
       </div>

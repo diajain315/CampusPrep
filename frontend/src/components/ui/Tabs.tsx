@@ -35,7 +35,7 @@ export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className
               <span>{tab.label}</span>
               {typeof tab.count === 'number' && (
                 <span
-                  className={`ml-1 py-0.5 px-2 rounded-full text-xs font-semibold ${
+                  className={`ml-1 py-0.5 px-2 rounded-md text-xs font-semibold tabular-nums ${
                     isActive ? 'bg-brand-100 text-brand-800' : 'bg-slate-100 text-slate-600'
                   }`}
                 >

@@ -1,54 +1,36 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ShieldCheck,
-  CheckCircle2,
-  XCircle,
-  HelpCircle,
-  Layers,
-  Flag,
-  Share2,
-  ThumbsUp,
-  Building2,
-} from 'lucide-react';
-import { InterviewExperience, CandidateOutcome } from '@/types';
+import { Flag, Share2, ThumbsUp, ChevronRight, Check } from 'lucide-react';
+import { Company, InterviewExperience, CandidateOutcome } from '@/types';
 import { Badge } from '@/components/ui/Badge';
+import { CompanyLogo } from '@/components/ui/CompanyLogo';
 import { ExperienceDetailsModal } from './ExperienceDetailsModal';
 import { ReportContentModal } from './ReportContentModal';
 
 export interface ExperienceCardProps {
   experience: InterviewExperience;
+  company?: Pick<Company, 'name' | 'slug' | 'logoUrl' | 'websiteUrl'>;
   showCompanyLink?: boolean;
 }
 
 export const ExperienceCard: React.FC<ExperienceCardProps> = ({
   experience,
+  company,
   showCompanyLink = true,
 }) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [upvotes, setUpvotes] = useState(experience.upvotesCount || 0);
   const [hasUpvoted, setHasUpvoted] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const outcomeVariants: Record<
     CandidateOutcome,
-    { variant: 'success' | 'danger' | 'warning'; icon: React.ReactNode; label: string }
+    { variant: 'success' | 'danger' | 'warning'; label: string }
   > = {
-    OFFERED: {
-      variant: 'success',
-      icon: <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />,
-      label: 'Offer Extended',
-    },
-    REJECTED: {
-      variant: 'danger',
-      icon: <XCircle className="w-3.5 h-3.5 text-rose-700" />,
-      label: 'Did Not Receive Offer',
-    },
-    WITHDREW: {
-      variant: 'warning',
-      icon: <HelpCircle className="w-3.5 h-3.5 text-amber-700" />,
-      label: 'Candidate Withdrew',
-    },
+    OFFERED: { variant: 'success', label: 'Offer Extended' },
+    REJECTED: { variant: 'danger', label: 'Did Not Receive Offer' },
+    WITHDREW: { variant: 'warning', label: 'Candidate Withdrew' },
   };
 
   const handleUpvote = () => {
@@ -61,106 +43,113 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
     }
   };
 
+  const handleShare = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard?.writeText(window.location.href).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
   const outcomeInfo = outcomeVariants[experience.candidateOutcome];
+  const rounds = experience.roundDetails || [];
+  const roundCount = rounds.length;
+  const topicChips = Array.from(
+    new Set(rounds.flatMap((r) => r.topicsCovered || []))
+  ).slice(0, 4);
+
+  const logoCompany = company ?? {
+    name: experience.companyName,
+    slug: experience.companySlug,
+  };
 
   return (
     <>
-      <div className="cp-card p-5 sm:p-6 transition-all duration-200 hover:border-slate-300">
-        {/* Header: Author Public Display Identity & Status Badges */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-brand-100 text-brand-800 flex items-center justify-center font-bold text-xs">
-              {experience.author.stablePseudonym.charAt(0)}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs sm:text-sm font-bold text-slate-900 font-mono">
-                  {experience.author.stablePseudonym}
-                </span>
-                <Badge variant="success" size="sm" icon={<ShieldCheck className="w-3 h-3 text-emerald-700" />}>
-                  {experience.author.affiliationLabel}
-                </Badge>
+      <div
+        onClick={() => setDetailsOpen(true)}
+        className="cp-card p-5 transition-all hover:border-brand-300/90 hover:shadow-md cursor-pointer space-y-3.5 group"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-start gap-3 min-w-0">
+            {showCompanyLink ? (
+              <CompanyLogo company={logoCompany} size="sm" className="mt-0.5" />
+            ) : (
+              <div className="w-9 h-9 rounded-lg bg-brand-50 border border-brand-100 text-brand-800 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
+                {experience.author.stablePseudonym.charAt(0)}
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                <span>Recruitment Cycle: <strong>{experience.recruitmentYear}</strong></span>
-                <span>•</span>
-                <span>DAU Campus Drive</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            {showCompanyLink && (
-              <Link
-                to={`/companies/${experience.companySlug}`}
-                className="flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-800 bg-brand-50 px-2.5 py-1 rounded-md border border-brand-100"
-              >
-                <Building2 className="w-3.5 h-3.5" />
-                <span>{experience.companyName}</span>
-              </Link>
             )}
-            <Badge variant={outcomeInfo.variant} size="md" icon={outcomeInfo.icon}>
-              {outcomeInfo.label}
-            </Badge>
-          </div>
-        </div>
 
-        {/* Overall Experience summary */}
-        <div className="mt-4 space-y-2">
-          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-            {experience.overallExperience}
-          </p>
-
-          {experience.preparationTips && (
-            <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/80 text-xs text-slate-700 mt-3">
-              <strong className="text-slate-900 font-semibold block mb-1">
-                Preparation Strategy & Key Advice:
-              </strong>
-              {experience.preparationTips}
-            </div>
-          )}
-        </div>
-
-        {/* Selection Rounds Accordion / Preview */}
-        {experience.roundDetails && experience.roundDetails.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-slate-100">
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-              <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-brand-600" />
-                {experience.roundDetails.length} Selection Rounds Logged:
-              </span>
-              <button
-                onClick={() => setDetailsOpen(true)}
-                className="text-brand-600 hover:text-brand-800 font-semibold underline"
-              >
-                View Detailed Questions
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {experience.roundDetails.slice(0, 2).map((round) => (
-                <div
-                  key={round.id}
-                  onClick={() => setDetailsOpen(true)}
-                  className="p-2.5 bg-white border border-slate-200 rounded-lg text-xs hover:border-brand-300 cursor-pointer transition-colors"
-                >
-                  <span className="font-semibold text-slate-800 block truncate">
-                    Round {round.roundNumber}: {round.roundName}
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                {showCompanyLink ? (
+                  <Link
+                    to={`/companies/${experience.companySlug}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="text-sm sm:text-base font-bold text-slate-900 hover:text-brand-700 transition-colors"
+                  >
+                    {experience.companyName}
+                  </Link>
+                ) : (
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 font-mono truncate">
+                    {experience.author.stablePseudonym}
                   </span>
-                  <p className="text-slate-500 line-clamp-1 mt-0.5 text-[11px]">
-                    {round.questionsAsked}
-                  </p>
-                </div>
-              ))}
+                )}
+
+                {experience.jobRoleTitle && (
+                  <span className="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                    {experience.jobRoleTitle}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-slate-500">
+                {showCompanyLink && (
+                  <>
+                    <span className="font-mono font-medium text-slate-700">
+                      {experience.author.stablePseudonym}
+                    </span>
+                    <span aria-hidden="true" className="text-slate-300">•</span>
+                  </>
+                )}
+                <span>{experience.author.affiliationLabel}</span>
+                <span aria-hidden="true" className="text-slate-300">•</span>
+                <span className="font-medium text-slate-600">Cycle {experience.recruitmentYear}</span>
+              </div>
             </div>
+          </div>
+
+          <Badge variant={outcomeInfo.variant} size="sm" className="self-start shrink-0 whitespace-nowrap">
+            {outcomeInfo.label}
+          </Badge>
+        </div>
+
+        <p
+          title={experience.preparationTips || experience.overallExperience}
+          className="text-xs sm:text-sm text-slate-700 line-clamp-2 leading-relaxed"
+        >
+          {experience.overallExperience}
+        </p>
+
+        {topicChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {topicChips.map((topic) => (
+              <span
+                key={topic}
+                className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-600"
+              >
+                {topic}
+              </span>
+            ))}
           </div>
         )}
 
-        {/* Footer Actions: Upvote, Report */}
-        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <div className="flex items-center gap-3">
             <button
-              onClick={handleUpvote}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleUpvote();
+              }}
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
                 hasUpvoted ? 'bg-brand-50 text-brand-700 font-semibold' : 'hover:bg-slate-100 text-slate-600'
               }`}
@@ -170,37 +159,51 @@ export const ExperienceCard: React.FC<ExperienceCardProps> = ({
             </button>
 
             <button
-              onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
-                alert('Experience link copied to clipboard!');
-              }}
-              className="flex items-center gap-1 hover:text-slate-800 p-1"
+              type="button"
+              onClick={handleShare}
+              className="flex items-center gap-1 hover:text-slate-800 px-1.5 py-1 rounded-md hover:bg-slate-100 transition-colors"
               title="Copy share link"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>Share</span>
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-emerald-700 font-medium">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReportOpen(true);
+              }}
+              className="flex items-center gap-1 text-slate-400 hover:text-rose-600 transition-colors px-1.5 py-1 rounded-md hover:bg-rose-50"
+              title="Report NDA, Privacy, or Accuracy issues"
+            >
+              <Flag className="w-3 h-3" />
+              <span className="text-[11px]">Report</span>
             </button>
           </div>
 
-          <button
-            onClick={() => setReportOpen(true)}
-            className="flex items-center gap-1 text-slate-400 hover:text-rose-600 transition-colors p-1"
-            title="Report NDA, Privacy, or Accuracy issues"
-          >
-            <Flag className="w-3 h-3" />
-            <span className="text-[11px]">Report</span>
-          </button>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 group-hover:translate-x-0.5 transition-transform">
+            {roundCount > 0 ? `Read ${roundCount} ${roundCount === 1 ? 'round' : 'rounds'}` : 'Read details'}
+            <ChevronRight className="w-3.5 h-3.5" />
+          </span>
         </div>
       </div>
 
-      {/* Full Interview Experience Details Modal */}
       <ExperienceDetailsModal
         isOpen={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         experience={experience}
       />
 
-      {/* Report Modal */}
       <ReportContentModal
         isOpen={reportOpen}
         onClose={() => setReportOpen(false)}

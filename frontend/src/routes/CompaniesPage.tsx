@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, Plus } from 'lucide-react';
 import { Company, Difficulty } from '@/types';
 import { apiClient } from '@/lib/api/client';
 import { CompanyCard } from '@/features/companies/CompanyCard';
 import { CompanyFilters } from '@/features/companies/CompanyFilters';
 import { ProposeCompanyModal } from '@/features/contributions/ProposeCompanyModal';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
+import { PageHero } from '@/components/ui/PageHero';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { useAuth } from '@/context/AuthContext';
 
 export const CompaniesPage: React.FC = () => {
+  const { currentUser } = useAuth();
+  const canProposeCompany = Boolean(currentUser?.is_verified_contributor);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('search') || '';
 
@@ -79,29 +81,28 @@ export const CompaniesPage: React.FC = () => {
     });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <Breadcrumbs items={[{ label: 'Companies Directory' }]} />
+    <div className="pb-12 space-y-6">
+      <PageHero
+        title="Recruiting Companies Directory"
+        subtitle="Historical Campus Drive partners at Dhirubhai Ambani University (DAU)."
+        imageSrc="/images/corporate-atrium.jpg"
+        imageAlt="Modern corporate campus atrium"
+        breadcrumbs={[{ label: 'Companies Directory' }]}
+        action={
+          canProposeCompany ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full sm:w-auto"
+              onClick={() => setIsProposeModalOpen(true)}
+            >
+              + Propose New Company
+            </Button>
+          ) : undefined
+        }
+      />
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Building2 className="w-7 h-7 text-brand-600" />
-            Recruiting Companies Directory
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Historical campus drive partners at Dhirubhai Ambani University (DAU).
-          </p>
-        </div>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setIsProposeModalOpen(true)}
-          leftIcon={<Plus className="w-4 h-4" />}
-        >
-          Propose New Company
-        </Button>
-      </div>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12 space-y-5">
 
       {/* Filter and Search Bar */}
       <CompanyFilters
@@ -117,21 +118,23 @@ export const CompaniesPage: React.FC = () => {
       />
 
       {/* Results Header */}
-      <div className="flex items-center justify-between text-xs text-slate-500 font-medium px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-medium px-1">
         <span>
-          Showing <strong>{filteredCompanies.length}</strong> companies matching filters
+          Showing <strong className="text-slate-800">{filteredCompanies.length}</strong> of{' '}
+          <strong className="text-slate-800">{companies.length}</strong> companies
         </span>
         {(searchQuery || selectedIndustry !== 'ALL' || selectedDifficulty !== 'ALL') && (
           <button
+            type="button"
             onClick={() => {
               setSearchQuery('');
               setSelectedIndustry('ALL');
               setSelectedDifficulty('ALL');
               setSearchParams({});
             }}
-            className="text-brand-600 hover:text-brand-800 underline"
+            className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors font-semibold"
           >
-            Reset Filters
+            Clear filters
           </button>
         )}
       </div>
@@ -142,11 +145,17 @@ export const CompaniesPage: React.FC = () => {
       ) : filteredCompanies.length === 0 ? (
         <EmptyState
           title="No companies found"
-          description="We couldn't find any companies matching your search filters. Try adjusting your query or propose a new company."
+          description={
+            canProposeCompany
+              ? "We couldn't find any companies matching your search filters. Try adjusting your query or propose a new company."
+              : "We couldn't find any companies matching your search filters. Try adjusting your query or clearing active filters."
+          }
           action={
-            <Button variant="secondary" size="sm" onClick={() => setIsProposeModalOpen(true)}>
-              Propose This Company
-            </Button>
+            canProposeCompany ? (
+              <Button variant="secondary" size="sm" onClick={() => setIsProposeModalOpen(true)}>
+                Propose This Company
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -162,6 +171,7 @@ export const CompaniesPage: React.FC = () => {
         isOpen={isProposeModalOpen}
         onClose={() => setIsProposeModalOpen(false)}
       />
+      </div>
     </div>
   );
 };
