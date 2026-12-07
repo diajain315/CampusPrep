@@ -34,6 +34,7 @@ urlpatterns = [
     path("api/v1/workspace/tasks/<int:task_id>/", workspace_api_views.workspace_task_detail),
     path("api/v1/workspace/bookmarks/toggle/", workspace_api_views.workspace_toggle_bookmark),
     path("api/v1/workspace/reminders/send/", workspace_api_views.workspace_send_reminder),
+    path("api/v1/workspace/reminders/dispatch/", workspace_api_views.dispatch_scheduled_reminders),
     path("api/v1/moderation/reports/", moderation_api_views.moderation_reports_collection),
     path("api/v1/moderation/reports/<int:report_id>/resolve/", moderation_api_views.moderation_resolve_report),
     path("api/v1/moderation/revisions/", moderation_api_views.moderation_revisions_collection),

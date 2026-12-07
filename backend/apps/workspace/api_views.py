@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.workspace.models import Bookmark, PreparationTask
@@ -211,3 +211,19 @@ def workspace_send_reminder(request):
     if not sent and payload.get("error"):
         return JsonResponse(payload, status=400)
     return JsonResponse(payload)
+
+
+@never_cache
+@require_POST
+@csrf_exempt
+def dispatch_scheduled_reminders(request):
+    import hmac
+    from django.conf import settings
+    from django.core.management import call_command
+
+    expected = (getattr(settings, "SCHEDULER_AUTH_SECRET", "") or "").strip()
+    provided = (request.headers.get("X-Scheduler-Secret") or "").strip()
+    if not expected or not provided or not hmac.compare_digest(expected, provided):
+        return JsonResponse({"error": "Unauthorized scheduler request"}, status=403)
+    call_command("send_task_reminders", dedupe_daily=True)
+    return JsonResponse({"ok": True})
