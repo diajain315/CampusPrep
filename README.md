@@ -3,6 +3,7 @@
 **Target Institution:** Dhirubhai Ambani University (DAU), Gandhinagar  
 **Academic Context:** IT643 — Software Design and Testing  
 **Architecture:** Monorepo (Django REST Framework Backend + React/TypeScript Frontend + Neon Serverless PostgreSQL)  
+**Frontend Deployment (Vercel):** [https://campus-prep-two.vercel.app](https://campus-prep-two.vercel.app)
 **Backend Deployment (Render):** [https://campusprep-9jai.onrender.com](https://campusprep-9jai.onrender.com)
 
 ---
@@ -76,10 +77,9 @@ CampusPrep/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
-├── documents/                      # Authoritative Specifications & Contracts
-│   ├── AGENTS.md                   # Agentic developer instructions & constraints
-│   ├── PROJECT_CONTEXT.md          # Comprehensive architectural specification & decisions
-│   └── UBIQUITOUS_LANGUAGE.md      # IT643 domain glossary & ubiquitous language mapping
+├── DESIGN.md                       # IT643 architectural decisions, rules & boundaries
+├── TESTING.md                      # IT643 test traceability matrix & execution results
+├── UBIQUITOUS_LANGUAGE.md          # IT643 domain glossary & ubiquitous language mapping
 ├── neon.ts                         # Neon cloud database configuration
 └── package.json                    # Root scripts & tooling dependencies
 ```
@@ -112,52 +112,29 @@ The platform enforces five canonical business rules and key architectural invari
 * **npm:** `v9.0.0+`
 * **Neon PostgreSQL:** Active cloud instance or local PostgreSQL 16+
 
-### 5.2 Backend Setup (Django + Neon)
+### 5.2 Quickstart (5 Commands Total, Starting From Repository Root)
 
+**Terminal 1 — Backend (Local SQLite, safe from production Neon):**
 ```bash
-# 1. Navigate to backend directory
-cd backend
+# 1. Create Python venv & install backend dependencies
+cd backend && python -m venv .venv && .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-# 2. Create and activate virtual environment
-python -m venv venv
-# Windows:
-.\venv\Scripts\activate
-# Linux/macOS:
-source venv/bin/activate
+# 2. Initialize local SQLite database (leave DATABASE_URL unset) & run migrations
+.\.venv\Scripts\python.exe manage.py migrate
 
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Apply database migrations against Neon Serverless PostgreSQL
-python manage.py migrate
-
-# 5. Run automated backend test suite
-python -m pytest
-
-# 6. Start development server
-python manage.py runserver
+# 3. Start Django API server (http://127.0.0.1:8000/)
+.\.venv\Scripts\python.exe manage.py runserver
 ```
-The Django API will start at `http://127.0.0.1:8000/`.
 
-### 5.3 Frontend Setup (React + Vite)
-
+**Terminal 2 — Frontend (Starting From Repository Root):**
 ```bash
-# 1. Navigate to frontend directory
-cd frontend
+# 4. Install frontend dependencies
+cd frontend && npm install
 
-# 2. Install dependencies
-npm install
-
-# 3. Verify TypeScript types
-npm run typecheck
-
-# 4. Run automated frontend test suite
-npm run test
-
-# 5. Start Vite local development server
+# 5. Start Vite dev server (http://localhost:5173/)
 npm run dev
 ```
-The client application will start at `http://localhost:5173/`.
+*Note: For local HTTP development, set `DJANGO_DEBUG=1` in `backend/.env` (and `GOOGLE_CLIENT_ID` / `VITE_GOOGLE_CLIENT_ID` if testing Google Sign-In).*
 
 ---
 
@@ -226,11 +203,14 @@ npm run build
 * **Frontend (Vercel):** Configured via `frontend/vercel.json` to proxy `/api/*` requests to `https://campusprep-9jai.onrender.com/api/$1` (same-origin) with SPA fallback to `/index.html`.
 * **Vercel Root Directory:** Set to `frontend` when importing the repository into Vercel.
 
+### Outside-User Evidence (Ceiling 10)
+* *Pending team-provided evidence:* External DAU student/alumni usage metrics, feedback logs, or anonymized screenshots from live deployment (`https://campus-prep-two.vercel.app`) are not stored in the repository and must be supplied by the team for Ceiling 10 verification.
+
 ---
 
 ## 10. Academic & Design Documentation
 
 For in-depth architectural contracts and domain analysis, refer to:
 * **[PROJECT_CONTEXT.md](file:///c:/Users/amanr/OneDrive/Documents/Projects/CampusPrep/documents/PROJECT_CONTEXT.md):** Complete architectural specification, security models, data flows, and Approved Architectural Decisions Log.
-* **[UBIQUITOUS_LANGUAGE.md](file:///c:/Users/amanr/OneDrive/Documents/Projects/CampusPrep/documents/UBIQUITOUS_LANGUAGE.md):** Formal domain glossary, code symbol mapping, flagged ambiguities, state machine diagrams, and automated verification matrix.
+* **[UBIQUITOUS_LANGUAGE.md](file:///c:/Users/amanr/OneDrive/Documents/Projects/CampusPrep/UBIQUITOUS_LANGUAGE.md):** Formal domain glossary, code symbol mapping, flagged ambiguities, state machine diagrams, and automated verification matrix.
 * **[AGENTS.md](file:///c:/Users/amanr/OneDrive/Documents/Projects/CampusPrep/documents/AGENTS.md):** Operational guidelines and behavioral invariants for agentic development.

@@ -15,7 +15,6 @@ import { WorkspaceView } from '@/features/workspace/WorkspaceView';
 import { ContributePage } from '@/routes/ContributePage';
 import { ModerationDashboard } from '@/features/moderation/ModerationDashboard';
 import { LoginPage } from '@/routes/LoginPage';
-import { RegisterPage } from '@/routes/RegisterPage';
 import { ProfilePage } from '@/routes/ProfilePage';
 import { AdminLoginPage } from '@/routes/AdminLoginPage';
 import { AdminDashboardPage } from '@/routes/AdminDashboardPage';
@@ -32,7 +31,6 @@ export const App: React.FC = () => {
               <Route path="login" element={<AdminLoginPage />} />
             </Route>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
             <Route path="/" element={<AppLayout />}>
               <Route index element={<LandingPage />} />
               <Route path="companies" element={<CompaniesPage />} />

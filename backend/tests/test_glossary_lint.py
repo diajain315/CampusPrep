@@ -6,7 +6,7 @@ Enforces Ubiquitous Language integrity across:
 - frontend/src (TypeScript / TSX components)
 - documents/PROJECT_CONTEXT.md (non-definition prose)
 
-Parses Section 2 "Aliases to Avoid" column from documents/UBIQUITOUS_LANGUAGE.md
+Parses Section 2 "Aliases to Avoid" column from UBIQUITOUS_LANGUAGE.md
 and ensures prohibited terms are not introduced into code identifiers, UI labels,
 API fields, or prose outside definitions.
 """
@@ -20,7 +20,7 @@ import pytest
 def parse_aliases_from_ubiquitous_language(ul_path: Path):
     """
     Parses the 'Aliases to Avoid (Prohibited)' column from Section 2
-    of documents/UBIQUITOUS_LANGUAGE.md.
+    of UBIQUITOUS_LANGUAGE.md.
     """
     with open(ul_path, encoding='utf-8') as f:
         text = f.read()
@@ -154,7 +154,7 @@ def test_no_prohibited_glossary_aliases_in_codebase():
     is used in backend/apps, frontend/src, or documents/PROJECT_CONTEXT.md prose.
     """
     repo_root = Path(__file__).resolve().parent.parent.parent
-    ul_path = repo_root / "documents" / "UBIQUITOUS_LANGUAGE.md"
+    ul_path = repo_root / "UBIQUITOUS_LANGUAGE.md"
     assert ul_path.exists(), f"UBIQUITOUS_LANGUAGE.md not found at {ul_path}"
 
     alias_to_terms = parse_aliases_from_ubiquitous_language(ul_path)

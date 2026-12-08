@@ -112,12 +112,6 @@ export function LoginPage() {
     }
   };
 
-  const switchMode = (next: 'signin' | 'register') => {
-    setMode(next);
-    setError('');
-    setSuccessMsg('');
-  };
-
   return (
     <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12 bg-white">
       {/* Left Half: Full-height campus photo, Logo & balanced editorial intro */}
@@ -177,45 +171,14 @@ export function LoginPage() {
       {/* Right Half: Sign In / Register Form + Google Sign-In */}
       <div className="lg:col-span-6 flex flex-col justify-center px-6 sm:px-12 lg:px-16 py-10 bg-white">
         <div className="w-full max-w-md mx-auto space-y-6">
-          {/* Mode Tabs */}
+          {/* Header */}
           <div className="space-y-4">
-            <div role="tablist" aria-label="Authentication mode" className="grid grid-cols-2 rounded-lg bg-slate-100 p-1">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signin'}
-                onClick={() => switchMode('signin')}
-                className={`py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors ${
-                  mode === 'signin'
-                    ? 'bg-white text-navy-800 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'register'}
-                onClick={() => switchMode('register')}
-                className={`py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors ${
-                  mode === 'register'
-                    ? 'bg-white text-navy-800 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Register
-              </button>
-            </div>
-
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-navy-800 tracking-tight">
-                {mode === 'signin' ? 'Sign In to CampusPrep' : 'Create DAU Account'}
+                Sign In to CampusPrep
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                {mode === 'signin'
-                  ? 'Use your @dau.ac.in account to continue.'
-                  : 'Register with your @dau.ac.in institutional email.'}
+                Use your @dau.ac.in account to continue.
               </p>
             </div>
           </div>
@@ -235,15 +198,6 @@ export function LoginPage() {
               className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
             >
               <span>{error}</span>
-              {mode === 'signin' && error.toLowerCase().includes('register first') && (
-                <button
-                  type="button"
-                  onClick={() => switchMode('register')}
-                  className="font-semibold text-rose-800 underline hover:text-rose-950"
-                >
-                  Register now →
-                </button>
-              )}
             </div>
           )}
 

@@ -1,4 +1,4 @@
-﻿# DESIGN.md â€” CampusPrep (IT643)
+# DESIGN.md â€” CampusPrep (IT643)
 
 **Repository:** `https://github.com/diajain315/CampusPrep`
 **Frontend (Vercel):** `https://campus-prep-two.vercel.app`
@@ -57,7 +57,7 @@
 - **Principle Applied:** Information Hiding & Concurrency Safety.
 - **Location:** `backend/apps/users/services.py:34-78` (`update_user_name_once`, `admin_correct_user_name`), `backend/apps/users/models.py` (`name_updated_at`, `AdminAuditLog`).
 - **Original Problem:** Profile updates lacked server-side concurrency guards, allowing parallel requests to overwrite names repeatedly.
-- **Current Implementation:** `User.objects.filter(pk=user.pk, name_updated_at__isnull=True).update(...)` inside `transaction.atomic()` guarantees at-most-once self-service correction without pessimistic row locks. Subsequent corrections require `admin_correct_user_name`, which writes to `audit_logger` (`apps.users.audit`) and `AdminAuditLog`.
+- **Current Implementation:** `User.objects.filter(pk=user.pk, name_updated_at__isnull=True).update(...)` inside `transaction.atomic()` guarantees at-most-once self-service correction without pessimistic row locks. Subsequent corrections require `admin_correct_user_name` (`backend/apps/users/services.py:56-78`), which writes to Python `audit_logger` (`apps.users.audit`), while persistent `AdminAuditLog` database records are created in the API caller (`backend/apps/users/api_views.py:269, 299, 319`).
 - **Tests:** `backend/tests/test_user_profile.py`, `backend/tests/test_admin_user_management.py`.
 
 ---
@@ -104,5 +104,12 @@ flowchart LR
 
 ## F. AI Usage Disclosure
 
-- **Tools Used:** ChatGPT, OpenAI Codex, and Antigravity (Gemini) for schema refactoring, REST API wiring, frontend redesign, and test generation.
-- **Rejected AI Suggestion:** Rejected keeping `DevelopmentDataAdapter` as a silent fallback in `frontend/src/lib/api/client.ts` when backend APIs fail, because silent fixture fallbacks mask real integration errors and violate production data integrity.
+- **Tools & Actual Purposes:**
+  - **ChatGPT:** Requirements clarification, domain modeling, and architectural trade-off discussions *(Team Confirmation Required for early-phase prompts)*.
+  - **OpenAI Codex:** Backend schema refactoring, DRF API view wiring, and automated test generation.
+  - **Antigravity (Gemini):** Frontend integration, error-surfacing fixes (`ContributeExperienceForm.tsx`), deployment configuration (`frontend/vercel.json`), and IT643 documentation alignment.
+- **Human Verification:** All AI-generated changes were verified through code inspection, `pytest` (80/80) and `vitest` (18/18) execution, `tsc --noEmit`, `manage.py check`, and live Vercel/Render deployment testing.
+- **Rejected AI Suggestion:**
+  - **Proposal:** Keep `DevelopmentDataAdapter` (`frontend/src/lib/api/adapter.ts`) as a silent fallback in `frontend/src/lib/api/client.ts` whenever live backend API calls fail.
+  - **Why Rejected:** Silent fixture fallbacks mask real HTTP/database/CORS failures (such as `500` or `403` responses) and present fabricated demo data as live institutional records.
+  - **Selected Implementation:** Fail loudly on live API errors and surface backend error messages directly in the UI (`ContributeExperienceForm.tsx:133-138`).

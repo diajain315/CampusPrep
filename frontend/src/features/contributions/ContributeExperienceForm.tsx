@@ -130,8 +130,12 @@ export const ContributeExperienceForm: React.FC = () => {
         })),
       });
       setSubmitted(true);
-    } catch {
-      setErrorMsg('Failed to submit experience. Please check your network and try again.');
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Failed to submit experience. Please check your network and try again.'
+      );
     } finally {
       setIsSubmitting(false);
     }
