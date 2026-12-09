@@ -14,10 +14,15 @@ from google.oauth2.id_token import verify_oauth2_token
 from .models import User
 
 
-def authenticate_google(credential):
+def verify_google_credential(credential):
+    """Protected boundary: isolates Google OAuth2 ID token verification from ORM/provisioning."""
     if not settings.GOOGLE_CLIENT_ID:
         raise RuntimeError("Google client ID missing")
-    claims = verify_oauth2_token(credential, Request(), settings.GOOGLE_CLIENT_ID)
+    return verify_oauth2_token(credential, Request(), settings.GOOGLE_CLIENT_ID)
+
+
+def authenticate_google(credential):
+    claims = verify_google_credential(credential)
     email = claims.get("email")
     subject = claims.get("sub")
     if (claims.get("hd") != settings.INSTITUTION_DOMAIN or claims.get("email_verified") is not True

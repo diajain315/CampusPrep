@@ -5,7 +5,7 @@ from apps.users.models import User
 class PublicAuthorSerializer(serializers.ModelSerializer):
     """
     Public Display Identity Serializer.
-    Strictly whitelists non-identifying attributes (Stable Pseudonym and Affiliation Label).
+    Strictly whitelists non-identifying attributes (Anonymous Username and Affiliation Label).
     Guarantees zero leakage of Private Account Identity (PII).
     """
     affiliation_label = serializers.SerializerMethodField()

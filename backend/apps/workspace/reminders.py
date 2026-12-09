@@ -13,7 +13,7 @@ def _recipient_greeting_name(user) -> str:
     1. Full name (first + last) if non-empty
     2. First name if non-empty
     3. Generic "there"
-    Never exposes username, stable_pseudonym, student_id, or email.
+    Never exposes username, Anonymous Username, student_id, or email.
     """
     first = (getattr(user, "first_name", "") or "").strip()
     last = (getattr(user, "last_name", "") or "").strip()

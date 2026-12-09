@@ -1,6 +1,6 @@
 def check_recruitment_contribution_eligibility(user, job_role, *, participation_confirmed=False):
     """
-    Canonical Business Rule 6: Recruitment Contribution Eligibility.
+    Canonical Business Rule 2: Recruitment Contribution Eligibility.
     Fail-closed: unconfigured programme lists or missing internship/PPO graduation years
     are rejected rather than treated as unrestricted.
     Returns (eligible: bool, reason: str).
